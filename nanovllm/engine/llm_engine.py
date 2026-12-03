@@ -1,5 +1,5 @@
 import atexit
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from time import perf_counter
 from tqdm.auto import tqdm
 from transformers import AutoTokenizer
@@ -10,6 +10,14 @@ from nanovllm.sampling_params import SamplingParams
 from nanovllm.engine.sequence import Sequence
 from nanovllm.engine.scheduler import Scheduler
 from nanovllm.engine.model_runner import ModelRunner
+
+
+@dataclass
+class StepResult:
+    finished: list[tuple[int, list[int]]]
+    tokens: dict[int, int]
+    prefill_tokens: int
+    decode_tokens: int
 
 
 class LLMEngine:
@@ -45,14 +53,26 @@ class LLMEngine:
             prompt = self.tokenizer.encode(prompt)
         seq = Sequence(prompt, sampling_params)
         self.scheduler.add(seq)
+        return seq.seq_id
+
+    def step_with_events(self) -> StepResult:
+        seqs = self.scheduler.schedule()
+        prefill = sum(seq.num_scheduled_tokens for seq in seqs if seq.is_prefill)
+        decode = sum(seq.num_scheduled_tokens for seq in seqs if not seq.is_prefill)
+        sample_indices = [
+            i for i, seq in enumerate(seqs)
+            if seq.num_cached_tokens + seq.num_scheduled_tokens == len(seq)
+        ]
+        sparse_indices = sample_indices if len(sample_indices) < len(seqs) else None
+        ids = self.model_runner.call("run", seqs, prefill > 0, sparse_indices)
+        tokens = {seqs[i].seq_id: token for i, token in zip(sample_indices, ids, strict=True)}
+        self.scheduler.postprocess(seqs, tokens)
+        finished = [(seq.seq_id, seq.completion_token_ids) for seq in seqs if seq.is_finished]
+        return StepResult(finished, tokens, prefill, decode)
 
     def step(self):
-        seqs, is_prefill = self.scheduler.schedule()
-        num_tokens = sum(seq.num_scheduled_tokens for seq in seqs) if is_prefill else -len(seqs)
-        token_ids = self.model_runner.call("run", seqs, is_prefill)
-        self.scheduler.postprocess(seqs, token_ids, is_prefill)
-        outputs = [(seq.seq_id, seq.completion_token_ids) for seq in seqs if seq.is_finished]
-        return outputs, num_tokens
+        result = self.step_with_events()
+        return result.finished, result.prefill_tokens or -result.decode_tokens
 
     def is_finished(self):
         return self.scheduler.is_finished()
@@ -72,16 +92,17 @@ class LLMEngine:
         prefill_throughput = decode_throughput = 0.
         while not self.is_finished():
             t = perf_counter()
-            output, num_tokens = self.step()
-            if num_tokens > 0:
-                prefill_throughput = num_tokens / (perf_counter() - t)
-            else:
-                decode_throughput = -num_tokens / (perf_counter() - t)
+            result = self.step_with_events()
+            elapsed = perf_counter() - t
+            if result.prefill_tokens:
+                prefill_throughput = result.prefill_tokens / elapsed
+            if result.decode_tokens:
+                decode_throughput = result.decode_tokens / elapsed
             pbar.set_postfix({
                 "Prefill": f"{int(prefill_throughput)}tok/s",
                 "Decode": f"{int(decode_throughput)}tok/s",
             })
-            for seq_id, token_ids in output:
+            for seq_id, token_ids in result.finished:
                 outputs[seq_id] = token_ids
                 pbar.update(1)
         pbar.close()
