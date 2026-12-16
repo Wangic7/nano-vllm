@@ -1,0 +1,40 @@
+{
+  "settings": {
+    "splits": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "modes": [
+      "baseline",
+      "cuda",
+      "triton",
+      "both"
+    ],
+    "dtype": "torch.float16",
+    "attention_impl": "sdpa",
+    "warmup": 10,
+    "iters": 30,
+    "rounds": 3,
+    "seed": 0,
+    "snapshot": "runs/snapshot-3.pt"
+  },
+  "scope": "projected QKV through decode attention, CUDA event mean us/iteration per round",
+  "device": "NVIDIA GeForce GTX 1650 Ti",
+  "cuda": "12.8",
+  "torch": "2.11.0+cu128",
+  "triton": "3.6.0",
+  "results": [
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"baseline","splits":1,"max_abs_error":{"q":0.0078125,"k":0.0625,"v":0.0,"attention":0.0020437240600585938},"rounds_us":{"prepare":[398.6773490905762,588.8117472330729,582.9482396443685],"attention":[927.9029210408529,905.3205490112305,728.9407730102539],"combined":[1012.9791895548502,1362.8555297851562,1076.9920349121094]},"median_us":{"prepare":582.9482396443685,"attention":905.3205490112305,"combined":1076.9920349121094}},
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"cuda","splits":1,"max_abs_error":{"q":0.0078125,"k":0.0625,"v":0.0,"attention":0.0020437240600585938},"rounds_us":{"prepare":[419.09332275390625,518.2485262552897,414.56960042317706],"attention":[271.18508021036786,47.484799226125084,30.268800258636475],"combined":[826.7093022664388,620.3850428263346,568.2506561279297]},"median_us":{"prepare":419.09332275390625,"attention":47.484799226125084,"combined":620.3850428263346}},
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"cuda","splits":2,"max_abs_error":{"q":0.0078125,"k":0.0625,"v":0.0,"attention":0.0020437240600585938},"rounds_us":{"prepare":[526.6474723815918,474.45866266886395,443.17652384440106],"attention":[84.92373625437419,72.34773635864258,52.9642661412557],"combined":[717.1754837036133,548.4821319580078,564.0106836954752]},"median_us":{"prepare":474.45866266886395,"attention":72.34773635864258,"combined":564.0106836954752}},
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"cuda","splits":4,"max_abs_error":{"q":0.0078125,"k":0.0625,"v":0.0,"attention":0.0020437240600585938},"rounds_us":{"prepare":[427.1648089090983,434.882132212321,434.8085403442383],"attention":[73.0453332265218,60.41599909464518,67.43786334991455],"combined":[552.9706954956055,661.674690246582,572.2976048787435]},"median_us":{"prepare":434.8085403442383,"attention":67.43786334991455,"combined":572.2976048787435}},
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"cuda","splits":8,"max_abs_error":{"q":0.0078125,"k":0.0625,"v":0.0,"attention":0.0020437240600585938},"rounds_us":{"prepare":[444.1909472147624,679.8794428507487,450.10773340861004],"attention":[59.80159838994344,63.72586488723755,56.941866874694824],"combined":[596.0074742635092,576.9013086954752,592.798932393392]},"median_us":{"prepare":450.10773340861004,"attention":59.80159838994344,"combined":592.798932393392}},
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"triton","splits":1,"max_abs_error":{"q":0.001953125,"k":0.0,"v":0.0,"attention":0.0005064010620117188},"rounds_us":{"prepare":[18.568533658981323,27.179733912150066,36.305065949757896],"attention":[1587.9797617594402,881.1178843180338,695.9573109944662],"combined":[1043.1146621704102,911.5477244059244,815.5786514282227]},"median_us":{"prepare":27.179733912150066,"attention":881.1178843180338,"combined":911.5477244059244}},
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"both","splits":1,"max_abs_error":{"q":0.001953125,"k":0.0,"v":0.0,"attention":0.00048673152923583984},"rounds_us":{"prepare":[28.808534145355225,67.07946459452312,26.152533292770386],"attention":[37.89013226826986,30.396799246470135,29.908267656962078],"combined":[101.25333468119304,103.83360385894775,95.95413208007812]},"median_us":{"prepare":28.808534145355225,"attention":30.396799246470135,"combined":101.25333468119304}},
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"both","splits":2,"max_abs_error":{"q":0.001953125,"k":0.0,"v":0.0,"attention":0.00048673152923583984},"rounds_us":{"prepare":[16.677333911259968,28.603732585906982,28.37546666463216],"attention":[588.047981262207,59.708801905314125,54.41279808680216],"combined":[310.8138720194499,146.57492637634277,167.45386123657227]},"median_us":{"prepare":28.37546666463216,"attention":59.708801905314125,"combined":167.45386123657227}},
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"both","splits":4,"max_abs_error":{"q":0.001953125,"k":0.0,"v":0.0,"attention":0.00048673152923583984},"rounds_us":{"prepare":[19.517866770426433,29.49120004971822,33.785601456960045],"attention":[693.5818354288737,54.06506856282552,59.142398834228516],"combined":[332.33280181884766,136.18027369181314,146.56853675842285]},"median_us":{"prepare":29.49120004971822,"attention":59.142398834228516,"combined":146.56853675842285}},
+    {"batch":2,"context_min":257,"context_max":257,"dtype":"torch.float16","mode":"both","splits":8,"max_abs_error":{"q":0.001953125,"k":0.0,"v":0.0,"attention":0.00048673152923583984},"rounds_us":{"prepare":[28.40426762898763,29.013333717981975,29.545599222183228],"attention":[57.4890653292338,83.83573691050212,58.056533336639404],"combined":[134.9664052327474,223.71625900268555,141.976531346639]},"median_us":{"prepare":29.013333717981975,"attention":58.056533336639404,"combined":141.976531346639}}
+  ]
+}

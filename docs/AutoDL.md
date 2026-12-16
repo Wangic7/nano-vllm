@@ -1,0 +1,129 @@
+# 在 AutoDL 上复现 Qwen3 Decode 实验
+
+目标是回答三个问题。Triton 融合能否降低前处理耗时？CUDA 分页注意力和 FlashAttention 2 相比适合哪些形状？单层收益能否反映在引擎输出吞吐和逐 token 延迟上？
+
+## 1. 开机前先选环境
+
+- 推荐按量使用 **1 张 RTX 4090 24 GB**，Linux x86_64，优先选 PyTorch 2.5.1、Python 3.12、CUDA 12.4 的镜像。镜像需能使用 GPU、Triton、NVRTC 和 C/C++ 编译工具。当前实验单卡 eager 运行，不需要多卡。
+- 预留约 10 GB 可用空间用于权重、依赖、编译缓存和日志。若有相同的 Qwen3-0.6B 原版模型，可直接复用。不要重置已有实例或删除其数据。
+- 先看实际单价、余额和定时关机选项。为首次下载与编译留足时间，实验中定期检查剩余时间。结束后在控制台确认实例已关机。关闭浏览器不会替你停止实例。[官方计费说明](https://www.autodl.com/docs/price/) [数据保留说明](https://www.autodl.com/docs/instance_data/)
+
+## 2. 把代码放到数据盘
+
+在实例列表打开 [JupyterLab](https://www.autodl.com/docs/jupyterlab/)。从左边文件栏双击 `autodl-tmp`，对应 `/root/autodl-tmp`。上传实验包或者直接用 Git。通过左上角加号打开 **Terminal**，在云端 Linux 终端运行下面的命令。下面两种方法选一种。
+
+**方法 A，用 Git 拉项目分支。** 如果已有同名目录，改用全新的目录名并相应修改后面的路径。
+
+```bash
+cd /root/autodl-tmp
+git clone --depth 1 --single-branch -b feature/qwen3-decode-kernels \
+  https://github.com/Wangic7/nano-vllm.git qwen3-lab
+cd qwen3-lab
+git rev-parse --short HEAD
+```
+
+**方法 B，使用配套实验包。** 上传 `Qwen3-AutoDL.zip`，保持文件名。该包附带 Python 3.12 依赖和与 PyTorch 2.5.x、CUDA 12、C++ ABI FALSE 匹配的官方 FlashAttention 2 wheel，不带模型。使用普通 GitHub 网页的 Download ZIP 时目录名不同，也没有附加 wheel。
+
+```bash
+cd /root/autodl-tmp
+test ! -e qwen3-lab && python -m zipfile -e Qwen3-AutoDL.zip .
+cd qwen3-lab
+```
+
+以下命令从包含 `bench_decode.py` 的目录执行。重新打开终端时先回到 `/root/autodl-tmp/qwen3-lab`。
+
+```bash
+pwd
+nvidia-smi
+df -h .
+python -c 'import sys, torch, triton; print(sys.version, torch.__version__, torch.version.cuda, triton.__version__, torch.cuda.get_device_name(), torch.cuda.get_device_capability(), torch._C._GLIBCXX_USE_CXX11_ABI)'
+ls scripts/autodl.sh nanovllm/kernels/paged_decode.cu
+```
+
+## 3. 按顺序跑实验
+
+### 第一次可以直接运行 quick
+
+```bash
+bash scripts/autodl.sh quick
+```
+
+1. 创建 `.venv-autodl`，继承镜像中的 PyTorch 与 Triton。先在不依赖模型或 FlashAttention 的前提下跑自写算子，2 个 batch × 2 种长度 × 4 个分片数。屏幕显示 `SMOKE OK` 表示 16 组通过。若只想做这一步，可改用 `bash scripts/autodl.sh smoke`。
+2. 安装 Python 依赖，先尝试实际调用已有的 FlashAttention。若不可用，根据 PyTorch、CUDA、Python 和 C++ ABI 选取 [FlashAttention 2.8.3 官方 wheel](https://github.com/Dao-AILab/flash-attention/releases/tag/v2.8.3)。自动匹配范围为 CUDA 12、Python 3.10-3.12、PyTorch 2.5-2.8、Linux x86_64。下载后先验证 SHA256，再安装。不会现场编译 FlashAttention，也不会替换镜像的 PyTorch。
+3. 从 ModelScope 或 Hugging Face 下载 [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) 到 `models/Qwen3-0.6B` 并核对四个文件。需要原版 safetensors 权重，不能用 GGUF、量化版或其他参数规模。
+4. 运行单元与真实模型集成测试，要求云端 BF16 测试全部通过且无跳过。随后执行 40 个单层配置、10 个真实权重回放配置和四组短请求回放。每个引擎进程独占本机 2333 端口，不要并发运行。
+5. 看到 `DONE` 和结尾为 `-ok.zip` 的文件名后，先检查 `REPORT.md`。快速实验的计时轮次很少，仅检查环境和流程。首次 JIT 编译可能较慢，可以另开终端用 `nvidia-smi` 和下文的日志命令看进度。
+
+若镜像已有权重，只需在运行前指定其目录。脚本不会往手动指定的目录下载或覆盖文件。
+
+```bash
+export NANOVLLM_TEST_MODEL=/root/autodl-tmp/Qwen3-0.6B
+bash scripts/autodl.sh quick
+```
+
+如果要恢复默认下载路径，执行 `unset NANOVLLM_TEST_MODEL`。仅在完整权重已在上述目录时使用这个环境变量。
+
+### 正式实验
+
+```bash
+cd /root/autodl-tmp/qwen3-lab
+bash scripts/autodl.sh full
+```
+
+同一个运行目录内，请勿同时启动两份脚本。每次运行在 `runs/` 生成独立的时间戳目录。若终端断线，先查已有日志和 GPU 占用。没有必要重复启动正在运行的任务。
+
+| 阶段 | 固定项 | 变化项与数据量 |
+|---|---|---|
+| 单层合成输入 | Q 头 16、KV 头 8、头维 128、每页 256 | 批量 1、4、16、32，长度 256、1024、2048、4096，16 种形状 × 10 个配置 |
+| 单层真实权重 | 零基层索引 3、批量 2、256 个合成输入 token 后的首个纯解码步 | 每种路径按同一份投影与 KV 历史回放，合计 10 个配置 |
+| 混合在线负载 | 20 请求/秒，64 条，短输入 64、长输入 2048，每 4 条有 1 条长请求，输出 64 | 固定调度 C，四种后端，每种 3 次独立进程 |
+| 长生成负载 | 20 请求/秒，16 条，输入 64，输出 512 | 同样比较四种后端，每种 3 次独立进程 |
+
+单层每种配置预热 50 次，每轮 200 次，运行 5 轮。轮内随机调整方法顺序。测前处理、注意力和两者合计时分别打 CUDA Event，不能把前两列直接相加代替第三列。引擎以单卡 BF16、eager、贪心、128 个 KV 页、1024 token 预算、最多 32 条序列运行。SLO 分别为 TTFT 1000 ms 和 TPOT 80 ms。24 个在线进程轮换顺序，统一使用 1 分片，避免选出每个形状的最优点后再当作固定配置的增益。
+
+## 4. 怎么读报告
+
+| 名称 | 前处理和写缓存 | 注意力 |
+|---|---|---|
+| baseline | torch.compile 和原有 Triton 写缓存 | FlashAttention 2 |
+| cuda | 与基线相同 | 自写 CUDA |
+| triton | 新增 Triton 融合 | FlashAttention 2 |
+| both | 新增 Triton 融合 | 自写 CUDA |
+
+- **先检查有效性。** 每个负载内部的 trace SHA256、硬件、版本、模型精度和固定参数要一致。不得有未完成请求、未命中预期后端或意外回退。相同 trace 保证输入与到达计划一致，实际组批会受运行速度影响。若贪心序列有分歧，先定位首个分歧，不能据此宣称所有生成等价。
+- **看单层。** 用 triton 对 baseline 看前处理一列。用 cuda 对 baseline 看注意力一列。用 both 对 baseline 看合计。固定后端和形状再比较 1、2、4、8 分片，包含归并成本。合计比值小于 1 表示耗时更低。
+- **看引擎。** 先看新算子覆盖了多少纯解码步和全部步骤，再看纯解码步 p50、ITL p95、短请求 TTFT p95 和输出 tok/s。TTFT 从计划到达开始，包含排队。引擎步含调度和采样。负载未饱和时，输出吞吐可能主要受请求到达速度限制。
+- **明确分母。** 耗时降幅 = 1 - 新耗时 / 基线耗时。吞吐增幅 = 新吞吐 / 基线吞吐 - 1。旧的混合调度结果、[GTX 1650 Ti 单层结果](../benchmarks/gtx1650ti/)和本次 4090 对照应分别报告。
+
+## 5. 下载与关机
+
+```bash
+cd /root/autodl-tmp/qwen3-lab
+ls -lht decode-results-*.zip
+ls -lt runs/
+```
+
+回到 JupyterLab 文件栏，打开 `autodl-tmp/qwen3-lab`，刷新，右键刚生成的 `decode-results-full-…-ok.zip`，选择 [Download](https://www.autodl.com/docs/down/)。在本地解压，确认有 `REPORT.md`、`environment.json`、`tests.log`、`grid.json`、`layer3.json` 和 24 份在线 JSON。压缩包排除了模型和激活快照。日志可能带有本地路径，公开前请检查。确认结果已落地后，回到 AutoDL 控制台关机并检查状态。实例释放可能清空数据，先下载备份。
+
+## 故障处理
+
+| 现象 | 按顺序排查 |
+|---|---|
+| 系统找不到脚本 | 用 `pwd`、`ls` 确认当前目录含 `scripts` 和 `bench_decode.py`。使用指定分支，不要从 main 运行。 |
+| SMOKE 前失败 | 检查 `nvidia-smi` 与 Python 输出，确认 CUDA PyTorch、Triton、编译工具和 SM80+ 显卡可用。查看 `runs/smoke.log`。 |
+| wheel 下载失败或 undefined symbol | 看 `runs/prepare.log`。确认 PyTorch 小版本、Python 标签、CUDA 大版本和 ABI 匹配。将匹配官方 wheel 放到 `wheels/`，重新运行。禁止用改文件名的方法伪装兼容。 |
+| 网络受限或校验失败 | 查看文件名和路径。可在本机下载官方四个文件再上传到默认模型目录。遇到已存在但哈希不符的文件，先另存备份，再用正确文件重试。 |
+| 测试断言不通过 | 停在正确性阶段。保留 `tests.log` 与 `environment.json`。不要调大误差容限、跳过测试或把 SDPA 数据标为 FlashAttention。 |
+| 进程退出或显存不足 | 查看同卡其他任务、最后一个日志及 `-incomplete.zip`。若调整预算，请对四组一起重跑，单独标记新实验。 |
+| 2333 端口冲突 | 确认上一个引擎已经结束。不要终止不属于自己的任务。 |
+| 只有 smoke 或准备依赖失败 | 此时还没创建完整报告，先保存 `runs/smoke.log`、`runs/prepare.log` 中已存在的文件。 |
+
+查看最近一次流程的最后一个日志，可在另一终端运行。
+
+```bash
+cd /root/autodl-tmp/qwen3-lab
+latest=$(ls -td runs/quick-*/ runs/full-*/ 2>/dev/null | head -1)
+if [ -n "$latest" ]; then ls -lt "$latest" | head; fi
+```
+
+首次运行的目的是得到可复核的结论。如果 CUDA 跑得更慢，保留该配置并分析分片、访存、线程块工作量和发射成本。不要用单层中最好的一个数字替代整个引擎的表现。

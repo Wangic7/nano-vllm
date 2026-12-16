@@ -8,6 +8,15 @@
 
 # Qwen3 paged decode in nano-vLLM
 
+[AutoDL 单卡实验指南](docs/AutoDL.md)　[GTX 1650 Ti 实测与原始数据](benchmarks/gtx1650ti/)　[CUDA 源码](nanovllm/kernels/paged_decode.cu)　[Triton 源码](nanovllm/kernels/fused_qkv.py)
+
+On the same fused Triton + CUDA path, comparing eight KV splits to one at batch 16,
+the measured FP16 single-layer interval dropped 22.6% at 4096 tokens and rose 10.8% at 256 tokens
+on a GTX 1650 Ti. These numbers only compare split counts. See the linked measurements
+for the timing boundaries, three validation seeds and the short-context variance.
+Use `bash scripts/autodl.sh quick` then `bash scripts/autodl.sh full` on a compatible BF16 GPU
+to run the four-way comparison with FlashAttention 2.
+
 This branch extends [Wangic7's mixed scheduler](https://github.com/Wangic7/nano-vllm/tree/experiment/mixed-prefill-decode) with two independently selectable GPU kernels. The default path is unchanged. Work from this checkout to use the new code.
 
 | Pure decode option | Q/K RMSNorm, RoPE and cache write | Paged attention |

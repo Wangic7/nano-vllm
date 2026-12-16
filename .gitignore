@@ -1,5 +1,9 @@
 # Private activation snapshots, local checkpoints and benchmark runs
 *.pt
+.venv-autodl/
+wheels/
+models/Qwen3-0.6B/
+decode-results-*.zip
 *.safetensors
 runs/
 *.nsys-rep
