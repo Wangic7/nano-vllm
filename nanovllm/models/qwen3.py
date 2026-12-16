@@ -5,6 +5,7 @@ from transformers import Qwen3Config
 
 from nanovllm.layers.activation import SiluAndMul
 from nanovllm.layers.attention import Attention
+from nanovllm.utils.context import get_context
 from nanovllm.layers.layernorm import RMSNorm
 from nanovllm.layers.linear import QKVParallelLinear, MergedColumnParallelLinear, RowParallelLinear
 from nanovllm.layers.rotary_embedding import get_rope
@@ -75,6 +76,19 @@ class Qwen3Attention(nn.Module):
         hidden_states: torch.Tensor,
     ) -> torch.Tensor:
         qkv = self.qkv_proj(hidden_states)
+        context = get_context()
+        if not context.is_prefill and context.decode.backend in ("triton", "both"):
+            from nanovllm.kernels.fused_qkv import fused_qkv
+
+            q = fused_qkv(
+                qkv, positions, self.q_norm.weight, self.k_norm.weight,
+                self.rotary_emb.cos_sin_cache, self.attn.k_cache, self.attn.v_cache,
+                context.slot_mapping, self.q_norm.eps,
+            )
+            # K and V are already in the cache. Do not run the normal scatter.
+            o = self.attn.decode(q, context)
+            return self.o_proj(o.flatten(1, -1))
+
         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
         q = q.view(-1, self.num_heads, self.head_dim)
         k = k.view(-1, self.num_kv_heads, self.head_dim)

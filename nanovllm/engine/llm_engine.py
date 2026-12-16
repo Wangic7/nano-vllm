@@ -6,6 +6,7 @@ from transformers import AutoTokenizer
 import torch.multiprocessing as mp
 
 from nanovllm.config import Config
+from nanovllm.kernels.dispatch import DecodePlan
 from nanovllm.sampling_params import SamplingParams
 from nanovllm.engine.sequence import Sequence
 from nanovllm.engine.scheduler import Scheduler
@@ -18,6 +19,7 @@ class StepResult:
     tokens: dict[int, int]
     prefill_tokens: int
     decode_tokens: int
+    decode_plan: DecodePlan = DecodePlan()
 
 
 class LLMEngine:
@@ -43,6 +45,8 @@ class LLMEngine:
         atexit.register(self.exit)
 
     def exit(self):
+        if not hasattr(self, "model_runner"):
+            return
         self.model_runner.call("exit")
         del self.model_runner
         for p in self.ps:
@@ -68,7 +72,7 @@ class LLMEngine:
         tokens = {seqs[i].seq_id: token for i, token in zip(sample_indices, ids, strict=True)}
         self.scheduler.postprocess(seqs, tokens)
         finished = [(seq.seq_id, seq.completion_token_ids) for seq in seqs if seq.is_finished]
-        return StepResult(finished, tokens, prefill, decode)
+        return StepResult(finished, tokens, prefill, decode, self.model_runner.last_decode)
 
     def step(self):
         result = self.step_with_events()

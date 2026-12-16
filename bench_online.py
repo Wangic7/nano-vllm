@@ -1,6 +1,8 @@
 """Replay a deterministic, open-loop workload against the single-GPU engine."""
 
 import argparse
+from collections import Counter
+from statistics import median
 from dataclasses import asdict, dataclass, field, replace
 import hashlib
 from importlib.metadata import version
@@ -11,6 +13,7 @@ import random
 from time import perf_counter, sleep
 
 from nanovllm import SamplingParams
+from nanovllm.kernels.dispatch import BACKENDS, SPLITS
 
 
 POLICIES = {"A": "prefill_first", "B": "decode_first", "C": "mixed"}
@@ -31,18 +34,18 @@ class RequestResult:
     tokens: list[int] = field(default_factory=list)
 
 
-def make_trace(workload, count, rate, seed):
+def make_trace(workload, count, rate, seed, output_tokens=64):
     rng = random.Random(seed)
     trace = []
     for i in range(count):
         long = workload != "short" and i % 4 == 3
         arrival = (i // 8 * 8 if workload == "burst" else i) / rate
         prompt = [rng.randrange(100, 10_000) for _ in range(2048 if long else 64)]
-        trace.append(Request(arrival, prompt, 64, "long" if long else "short"))
+        trace.append(Request(arrival, prompt, output_tokens, "long" if long else "short"))
     return trace
 
 
-def replay(engine, trace, clock=perf_counter, pause=sleep, synchronize=None):
+def replay(engine, trace, clock=perf_counter, pause=sleep, synchronize=None, decode_events=None):
     started = clock()
     pending = iter(trace)
     request = next(pending, None)
@@ -61,16 +64,25 @@ def replay(engine, trace, clock=perf_counter, pause=sleep, synchronize=None):
                 pause(max(0.0, request.arrival - (clock() - started)))
             continue
 
+        if decode_events is not None:
+            step_start = clock()
         result = engine.step_with_events()
         if synchronize is not None:
             synchronize()
-        ready = clock() - started
+        now = clock()
+        ready = now - started
         if result.prefill_tokens and result.decode_tokens:
             step_counts["mixed"] += 1
         elif result.prefill_tokens:
             step_counts["prefill"] += 1
         else:
             step_counts["decode"] += 1
+            if decode_events is not None:
+                plan = result.decode_plan
+                decode_events.append({
+                    "batch": result.decode_tokens, "ms": (now - step_start) * 1000,
+                    "backend": plan.backend, "splits": plan.splits, "fallback": plan.fallback,
+                })
         for seq_id, token in result.tokens.items():
             records[seq_id].times.append(ready)
             records[seq_id].tokens.append(token)
@@ -114,8 +126,33 @@ def summarize(records, duration, slo_ttft_ms, slo_tpot_ms):
     }
 
 
+def summarize_decode(events, steps):
+    """Synchronized host step latency includes scheduling and sampling."""
+    times = [event["ms"] for event in events]
+    hits = sum(event["backend"] != "baseline" for event in events)
+    total = sum(steps.values())
+    return {
+        "p50_decode_step_ms": median(times) if times else None,
+        "p95_decode_step_ms": p95(times),
+        "backend_steps": dict(Counter(event["backend"] for event in events)),
+        "fallback_steps": dict(Counter(e["fallback"] for e in events if e["fallback"])),
+        "custom_steps": hits,
+        "custom_share_of_decode": hits / len(events) if events else None,
+        "custom_share_of_all": hits / total if total else None,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=BACKENDS, default="baseline",
+                        help="Pure decode only. Independent of --mode (the scheduler).")
+    parser.add_argument("--splits", type=int, choices=SPLITS, default=1)
+    parser.add_argument("--decode-max-batch", type=int, default=0)
+    parser.add_argument("--decode-min-context", type=int, default=0)
+    parser.add_argument("--attention-impl", choices=("flash", "sdpa"), default="flash",
+                        help="SDPA is an explicit dense reference, NOT a FlashAttention benchmark.")
+    parser.add_argument("--dtype", choices=("auto", "float16", "bfloat16"), default="auto")
+    parser.add_argument("--output-tokens", type=int, default=64)
     parser.add_argument("--model", required=True, help="Local Qwen3 checkpoint directory")
     parser.add_argument("--mode", choices=POLICIES, required=True)
     parser.add_argument("--workload", choices=("short", "mixed", "burst"), default="mixed")
@@ -135,6 +172,8 @@ def main():
     positive = (args.requests, args.rps, args.slo_ttft_ms, args.slo_tpot_ms, args.kv_cache_blocks)
     if any(not isfinite(value) or value <= 0 for value in positive):
         parser.error("request count, rate, SLOs, and KV cache capacity must be finite and positive")
+    if not 2 <= args.output_tokens <= 4096 - (64 if args.workload == "short" else 2048):
+        parser.error("output length must be >= 2 for TPOT and fit the 4096-token context")
     if args.warmup_requests < 0:
         parser.error("warmup request count must be nonnegative")
     if not 2 <= args.max_seqs <= args.batch_tokens:
@@ -143,25 +182,30 @@ def main():
     import torch
     from nanovllm import LLM
 
-    trace = make_trace(args.workload, args.requests, args.rps, args.seed)
+    trace = make_trace(args.workload, args.requests, args.rps, args.seed, args.output_tokens)
     trace_bytes = json.dumps([asdict(request) for request in trace]).encode()
     engine = LLM(
         args.model, enforce_eager=True, greedy=True, tensor_parallel_size=1, max_model_len=4096,
+        decode_backend=args.backend, decode_splits=args.splits,
+        decode_max_batch=args.decode_max_batch, decode_min_context=args.decode_min_context,
+        inference_dtype=args.dtype, attention_impl=args.attention_impl,
         scheduling_policy=POLICIES[args.mode], max_num_batched_tokens=args.batch_tokens,
         max_num_seqs=args.max_seqs, prefill_chunk_size=args.prefill_chunk_size,
         prefill_wait_steps=args.prefill_wait_steps, num_kvcache_blocks=args.kv_cache_blocks,
     )
     if args.warmup_requests:
-        warmup = make_trace(args.workload, args.warmup_requests, args.rps, args.seed + 1)
+        warmup = make_trace(args.workload, args.warmup_requests, args.rps, args.seed + 1, args.output_tokens)
         replay(engine, [replace(request, arrival=0.0) for request in warmup])
         engine.scheduler.reset_prefix_cache()
     torch.cuda.synchronize()
     torch.cuda.reset_peak_memory_stats()
-    records, duration, steps = replay(engine, trace, synchronize=torch.cuda.synchronize)
+    events = []
+    records, duration, steps = replay(engine, trace, synchronize=torch.cuda.synchronize, decode_events=events)
     torch.cuda.synchronize()
     metrics = summarize(records, duration, args.slo_ttft_ms, args.slo_tpot_ms)
     metrics.update({
         "steps": steps,
+        **summarize_decode(events, steps),
         "peak_allocated_mib": torch.cuda.max_memory_allocated() / 2**20,
         "peak_reserved_mib": torch.cuda.max_memory_reserved() / 2**20,
     })
@@ -169,11 +213,15 @@ def main():
         "settings": {key: value for key, value in vars(args).items() if key != "output"},
         "trace_sha256": hashlib.sha256(trace_bytes).hexdigest(),
         "hardware": {"gpu": torch.cuda.get_device_name(), "cuda": torch.version.cuda},
-        "versions": {name: version(name) for name in ("torch", "triton", "flash-attn", "transformers")},
+        "versions": {name: version(name) for name in ("torch", "triton", "transformers")},
+        "model_dtype": str(engine.model_runner.config.hf_config.dtype),
         "metrics": metrics,
     }
+    if args.attention_impl == "flash":
+        report["versions"]["flash-attn"] = version("flash-attn")
     print(json.dumps(report, indent=2))
     if args.output:
+        report["decode_events"] = events
         report["requests"] = [
             {
                 "arrival_s": record.request.arrival,
@@ -184,6 +232,7 @@ def main():
             }
             for record in records
         ]
+        args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if metrics["incomplete_requests"]:
         raise SystemExit("The workload finished with incomplete requests")

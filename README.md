@@ -6,7 +6,42 @@
 <a href="https://trendshift.io/repositories/15323" target="_blank"><img src="https://trendshift.io/api/badge/repositories/15323" alt="GeeeekExplorer%2Fnano-vllm | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 </p>
 
-# Nano-vLLM
+# Qwen3 paged decode in nano-vLLM
+
+This branch extends [Wangic7's mixed scheduler](https://github.com/Wangic7/nano-vllm/tree/experiment/mixed-prefill-decode) with two independently selectable GPU kernels. The default path is unchanged. Work from this checkout to use the new code.
+
+| Pure decode option | Q/K RMSNorm, RoPE and cache write | Paged attention |
+| --- | --- | --- |
+| `baseline` | Original compiled transforms and Triton scatter | FlashAttention |
+| `cuda` | Original | [CUDA C++ GQA](nanovllm/kernels/paged_decode.cu) |
+| `triton` | [Fused Triton](nanovllm/kernels/fused_qkv.py) | FlashAttention |
+| `both` | Fused Triton | CUDA C++ GQA |
+
+Set `decode_backend="both", decode_splits=2, enforce_eager=True` on `LLM` to try both kernels.
+Only pure decode steps use the new paths. Prefill and mixed batches retain variable-length attention.
+The optional `attention_impl="sdpa"` setting explicitly substitutes a dense PyTorch correctness reference for FlashAttention on older GPUs. Report these results separately.
+
+### Quick checks
+
+Run in a Linux or WSL2 CUDA environment. Install CUDA PyTorch with Triton first, then install `numpy xxhash transformers==4.57.6 safetensors tqdm`. The default engine also requires a compatible FlashAttention 2 installation. CUDA C++ is compiled by NVRTC on first use. No separate nvcc build is needed for the paged kernel.
+
+```bash
+python -m unittest discover -s tests -v
+
+# No weights or FlashAttention required for this kernel smoke test.
+python bench_decode.py --dtype fp16 --modes both --batches 1 4 --lengths 257 1024 \
+  --splits 1 2 4 8 --warmup 10 --iters 50 --rounds 3 --output runs/smoke.json
+
+# Full model, SM80+ and FlashAttention 2
+export NANOVLLM_TEST_MODEL=/path/to/Qwen3-0.6B
+python -m unittest discover -s tests -v
+python capture_decode.py --model "$NANOVLLM_TEST_MODEL" --layer 3 --batch 2 --output runs/layer.pt
+python bench_decode.py --snapshot runs/layer.pt --output runs/replay.json
+```
+
+The original project and scheduler experiments are described below. Their results do not measure the new kernels.
+
+## Nano-vLLM
 
 A lightweight vLLM implementation built from scratch.
 
@@ -19,7 +54,7 @@ A lightweight vLLM implementation built from scratch.
 ## Installation
 
 ```bash
-pip install git+https://github.com/GeeeekExplorer/nano-vllm.git
+pip install -e .
 ```
 
 ## Model Download

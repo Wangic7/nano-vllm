@@ -5,6 +5,7 @@ from multiprocessing.synchronize import Event
 from multiprocessing.shared_memory import SharedMemory
 
 from nanovllm.config import Config
+from nanovllm.kernels.dispatch import DecodePlan, select_decode
 from nanovllm.engine.sequence import Sequence
 from nanovllm.engine.varlen import build_varlen_inputs
 from nanovllm.models.qwen3 import Qwen3ForCausalLM
@@ -21,6 +22,7 @@ class ModelRunner:
 
     def __init__(self, config: Config, rank: int, event: Event | list[Event]):
         self.config = config
+        self.last_decode = DecodePlan()
         hf_config = config.hf_config
         self.block_size = config.kvcache_block_size
         self.enforce_eager = config.enforce_eager
@@ -148,6 +150,7 @@ class ModelRunner:
             True, _to_cuda(batch.cu_seqlens_q, torch.int32), _to_cuda(batch.cu_seqlens_k, torch.int32),
             batch.max_seqlen_q, batch.max_seqlen_k, _to_cuda(batch.slot_mapping, torch.int32),
             block_tables=block_tables, logit_indices=logit_indices,
+            attention_impl=self.config.attention_impl, host_offsets=(batch.cu_seqlens_q, batch.cu_seqlens_k),
         )
         return input_ids, positions
 
@@ -164,9 +167,12 @@ class ModelRunner:
         input_ids = _to_cuda(input_ids, torch.int64)
         positions = _to_cuda(positions, torch.int64)
         slot_mapping = _to_cuda(slot_mapping, torch.int32)
+        self.last_decode = select_decode(self.config, context_lens)
         context_lens = _to_cuda(context_lens, torch.int32)
         block_tables = self.prepare_block_tables(seqs)
-        set_context(False, slot_mapping=slot_mapping, context_lens=context_lens, block_tables=block_tables)
+        set_context(False, slot_mapping=slot_mapping, context_lens=context_lens,
+                    block_tables=block_tables, decode=self.last_decode,
+                    attention_impl=self.config.attention_impl)
         return input_ids, positions
 
     def prepare_sample(self, seqs: list[Sequence]):
@@ -196,6 +202,7 @@ class ModelRunner:
     def run(self, seqs: list[Sequence], varlen: bool, sample_indices: list[int] | None = None) -> list[int] | None:
         try:
             if varlen:
+                self.last_decode = DecodePlan()
                 input_ids, positions = self.prepare_varlen(seqs, sample_indices)
             else:
                 input_ids, positions = self.prepare_decode(seqs)

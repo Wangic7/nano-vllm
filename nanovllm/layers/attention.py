@@ -3,7 +3,6 @@ from torch import nn
 import triton
 import triton.language as tl
 
-from flash_attn import flash_attn_varlen_func, flash_attn_with_kvcache
 from nanovllm.utils.context import get_context
 
 
@@ -64,12 +63,38 @@ class Attention(nn.Module):
         if context.is_prefill:
             if context.block_tables is not None:    # prefix cache
                 k, v = k_cache, v_cache
+            if context.attention_impl == "sdpa":
+                from nanovllm.layers.sdpa import sdpa_varlen
+                return sdpa_varlen(q, k, v, context, self.scale)
+
+            from flash_attn import flash_attn_varlen_func
+
             o = flash_attn_varlen_func(q, k, v,
                                        max_seqlen_q=context.max_seqlen_q, cu_seqlens_q=context.cu_seqlens_q,
                                        max_seqlen_k=context.max_seqlen_k, cu_seqlens_k=context.cu_seqlens_k,
                                        softmax_scale=self.scale, causal=True, block_table=context.block_tables)
-        else:    # decode
-            o = flash_attn_with_kvcache(q.unsqueeze(1), k_cache, v_cache,
-                                        cache_seqlens=context.context_lens, block_table=context.block_tables, 
-                                        softmax_scale=self.scale, causal=True)
-        return o
+            return o
+        return self.decode(q, context)
+
+    def decode(self, q, context):
+        """Read the cache after exactly one write, either fused or standalone."""
+        if context.decode.backend in ("cuda", "both"):
+            from nanovllm.kernels.paged_decode import paged_decode
+
+            return paged_decode(
+                q.contiguous(), self.k_cache, self.v_cache, context.context_lens,
+                context.block_tables, self.scale, context.decode.splits,
+            )
+
+        if context.attention_impl == "sdpa":
+            from nanovllm.layers.sdpa import sdpa_decode
+            return sdpa_decode(q, self.k_cache, self.v_cache, context.context_lens,
+                               context.block_tables, self.scale)
+
+        from flash_attn import flash_attn_with_kvcache
+
+        return flash_attn_with_kvcache(
+            q.unsqueeze(1), self.k_cache, self.v_cache,
+            cache_seqlens=context.context_lens, block_table=context.block_tables,
+            softmax_scale=self.scale, causal=True,
+        ).squeeze(1)

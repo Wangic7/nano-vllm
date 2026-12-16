@@ -2,6 +2,8 @@ import os
 from dataclasses import dataclass
 from transformers import AutoConfig
 
+from nanovllm.kernels.dispatch import validate_options
+
 
 @dataclass(slots=True)
 class Config:
@@ -20,8 +22,21 @@ class Config:
     prefill_chunk_size: int | None = None
     prefill_wait_steps: int = 4
     greedy: bool = False
+    attention_impl: str = "flash"
+    inference_dtype: str = "auto"
+    decode_backend: str = "baseline"
+    decode_splits: int = 1
+    decode_max_batch: int = 0
+    decode_min_context: int = 0
 
     def __post_init__(self):
+        validate_options(self)
+        if self.attention_impl not in ("flash", "sdpa"):
+            raise ValueError("attention_impl must be flash or sdpa")
+        if self.attention_impl == "sdpa" and not self.enforce_eager:
+            raise ValueError("SDPA reference requires enforce_eager=True")
+        if self.inference_dtype not in ("auto", "float16", "bfloat16"):
+            raise ValueError("inference_dtype must be auto, float16 or bfloat16")
         assert os.path.isdir(self.model)
         assert self.kvcache_block_size % 256 == 0
         assert 1 <= self.tensor_parallel_size <= 8
@@ -41,4 +56,7 @@ class Config:
             if min(self.max_num_batched_tokens, self.max_num_seqs) < 2:
                 raise ValueError("Mixed scheduling requires room for at least two tokens and sequences")
         self.hf_config = AutoConfig.from_pretrained(self.model)
+        if self.inference_dtype != "auto":
+            import torch
+            self.hf_config.dtype = getattr(torch, self.inference_dtype)
         self.max_model_len = min(self.max_model_len, self.hf_config.max_position_embeddings)

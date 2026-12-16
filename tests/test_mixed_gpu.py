@@ -1,5 +1,6 @@
 import os
 import unittest
+from unittest.mock import patch
 
 from nanovllm import SamplingParams
 from nanovllm.engine.sequence import Sequence
@@ -16,12 +17,74 @@ class MixedGPUTests(unittest.TestCase):
         import torch
         from nanovllm import LLM
 
-        if not torch.cuda.is_available() or torch.cuda.get_device_capability()[0] < 8:
-            raise unittest.SkipTest("Requires a FlashAttention-2 compatible NVIDIA GPU")
+        impl = os.environ.get("NANOVLLM_TEST_ATTENTION", "flash")
+        minimum = (8, 0) if impl == "flash" else (7, 5)
+        if not torch.cuda.is_available() or torch.cuda.get_device_capability() < minimum:
+            raise unittest.SkipTest(f"Requires {minimum} for {impl}")
         cls.engine = LLM(
             MODEL_PATH, enforce_eager=True, greedy=True, scheduling_policy="mixed",
+            attention_impl=impl, inference_dtype="float16" if impl == "sdpa" else "auto",
             max_num_batched_tokens=512, max_num_seqs=4, prefill_chunk_size=256, num_kvcache_blocks=8,
         )
+
+    def test_decode_mixed_decode_keeps_cache_and_tokens(self):
+        """Drive the same arrivals by step rather than wall time for all four backends."""
+        import torch
+        from nanovllm.layers import attention
+
+        engine = self.engine
+        runner = engine.model_runner
+        config = runner.config
+        reference = None
+        params = SamplingParams(max_tokens=5, ignore_eos=True)
+        old = (config.decode_backend, config.decode_splits, engine.scheduler.policy)
+        engine.scheduler.policy = "mixed"
+        try:
+            for backend in ("baseline", "cuda", "triton", "both"):
+                with self.subTest(backend=backend):
+                    engine.scheduler.reset_prefix_cache()
+                    config.decode_backend = backend
+                    config.decode_splits = 2 if backend in ("cuda", "both") else 1
+                    first = engine.add_request([12, 19] * 128, params)
+                    prefill = engine.step_with_events()
+                    tokens = {first: [prefill.tokens[first]]}
+                    logits = []
+                    handle = runner.model.lm_head.register_forward_hook(
+                        lambda module, args, output: logits.append(output.detach().clone()))
+                    try:
+                        with patch.object(attention, "store_kvcache", wraps=attention.store_kvcache) as scatter:
+                            pure = engine.step_with_events()
+                            self.assertEqual(pure.decode_plan.backend, backend)
+                            self.assertEqual(scatter.call_count, 0 if backend in ("triton", "both")
+                                             else config.hf_config.num_hidden_layers)
+                            tokens[first].append(pure.tokens[first])
+                            second = engine.add_request([23, 13] * 32, params)
+                            tokens[second] = []
+                            scatter.reset_mock()
+                            mixed = engine.step_with_events()
+                            self.assertTrue(mixed.prefill_tokens and mixed.decode_tokens)
+                            self.assertEqual(mixed.decode_plan.backend, "baseline")
+                            self.assertEqual(scatter.call_count, config.hf_config.num_hidden_layers)
+                            for seq_id, token in mixed.tokens.items():
+                                tokens[seq_id].append(token)
+                        while not engine.is_finished():
+                            step = engine.step_with_events()
+                            self.assertEqual(step.decode_plan.backend, backend)
+                            for seq_id, token in step.tokens.items():
+                                tokens[seq_id].append(token)
+                    finally:
+                        handle.remove()
+                    self.assertFalse(engine.scheduler.block_manager.used_block_ids)
+                    streams = tokens[first], tokens[second]
+                    self.assertEqual(tuple(map(len, streams)), (5, 5))
+                    if reference is None:
+                        reference = streams, logits
+                    else:
+                        self.assertEqual(streams, reference[0])
+                        for got, expected in zip(logits, reference[1], strict=True):
+                            torch.testing.assert_close(got, expected, rtol=0.03, atol=0.08)
+        finally:
+            config.decode_backend, config.decode_splits, engine.scheduler.policy = old
 
     def test_mixed_step_matches_separate_forwards_and_kv_writes(self):
         import torch
@@ -62,7 +125,17 @@ class MixedGPUTests(unittest.TestCase):
         cache[:, :, slots] = original
         mixed = logits(seqs, True)
         torch.testing.assert_close(mixed, separate, atol=0.04, rtol=0.02)
-        torch.testing.assert_close(cache[:, :, slots], expected_kv, atol=0.02, rtol=0.03)
+        actual_kv = cache[:, :, slots]
+        if runner.config.attention_impl == "sdpa" and actual_kv.dtype == torch.float16:
+            # On SM75, FP16 projection and reduction order varies with batch
+            # shape. Check the first write directly, then bound the relative
+            # vector error *per layer, K/V and slot* through the whole model.
+            torch.testing.assert_close(actual_kv[:, 0], expected_kv[:, 0], atol=0.02, rtol=0.03)
+            error = (actual_kv.float() - expected_kv.float()).norm(dim=(-2, -1))
+            scale = expected_kv.float().norm(dim=(-2, -1)).clamp_min(1e-6)
+            self.assertLess((error / scale).max().item(), 0.005)
+        else:
+            torch.testing.assert_close(actual_kv, expected_kv, atol=0.02, rtol=0.03)
         self.assertEqual(runner.run(seqs, True, [0]), mixed[:1].argmax(dim=-1).tolist())
 
     def test_all_policies_emit_the_same_greedy_tokens(self):

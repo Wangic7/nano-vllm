@@ -1,3 +1,10 @@
+# Private activation snapshots, local checkpoints and benchmark runs
+*.pt
+*.safetensors
+runs/
+*.nsys-rep
+*.ncu-rep
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
