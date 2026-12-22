@@ -13,7 +13,7 @@
 | [Paired GQA heads](benchmarks/gtx1650ti/pairs/) | Opt in with `decode_q_per_cta=2` on CUDA attention. At 4096 tokens, one split and FP16, the single-layer interval fell 31.17% for batch 16 and rose 12.88% for batch 1 on SM75. |
 | [Offline Split-KV selection](docs/split_policy.md) | Choose splits for exact, uniform decode shapes. Five of sixteen measured shapes selected more than one split. End-to-end impact remains unmeasured. |
 | [Mixed scheduler audit](docs/scheduler-audit.md) | Nine synthetic replay logs. Higher throughput accompanied by output differences. [Request 52 probe](docs/request52.md) compares the actual logits under controlled batching. |
-| [Streaming service benchmark](serving_lab/README.md) | A local OpenAI-compatible client with multi-turn histories, latency and goodput checks. Loopback tested. GPU service evaluation pending. |
+| [Streaming service benchmark](serving_lab/README.md) | Alternating vLLM prefix caching trials with SSE and server metrics. The local v0.11.2 SLO patch and loopback checks passed. GPU service evaluation pending. |
 
 [AutoDL 单卡实验指南](docs/AutoDL.md)　[GTX 1650 Ti 实测与原始数据](benchmarks/gtx1650ti/)　[CUDA 源码](nanovllm/kernels/paged_decode.cu)　[Triton 源码](nanovllm/kernels/fused_qkv.py)
 
@@ -22,7 +22,8 @@ the measured FP16 single-layer interval dropped 22.6% at 4096 tokens and rose 10
 on a GTX 1650 Ti. These numbers only compare split counts. See the linked measurements
 for the timing boundaries, three validation seeds and the short-context variance.
 Use `bash scripts/autodl.sh quick` then `bash scripts/autodl.sh full` on a compatible BF16 GPU
-to run the four-way comparison with FlashAttention 2.
+to compare the four backends and paired-head variant with FlashAttention 2.
+See [framework sources and experiment scope](docs/frameworks.md).
 
 This branch extends [Wangic7's mixed scheduler](https://github.com/Wangic7/nano-vllm/tree/experiment/mixed-prefill-decode) with two independently selectable GPU kernels. The default path is unchanged. Work from this checkout to use the new code.
 

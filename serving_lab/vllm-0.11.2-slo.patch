@@ -1,0 +1,49 @@
+--- a/vllm/v1/metrics/stats.py
++++ b/vllm/v1/metrics/stats.py
+@@ -211,4 +211,14 @@
+     mean_time_per_output_token: float = 0.0
+     is_corrupted: bool = False
++    first_token_latency: float = 0.0
++
++    def meets_decode_slo(self) -> bool:
++        """Joint per-request TTFT and mean decode interval, in seconds."""
++        return (
++            not self.is_corrupted
++            and self.num_generation_tokens > 1
++            and 0 < self.first_token_latency <= 1.0
++            and 0 <= self.mean_time_per_output_token <= 0.080
++        )
+
+
+@@ -354,4 +364,5 @@
+             mean_time_per_output_token=mean_time_per_output_token,
+             is_corrupted=req_stats.is_corrupted,
++            first_token_latency=req_stats.first_token_latency,
+         )
+         self.finished_requests.append(finished_req)
+--- a/vllm/v1/metrics/loggers.py
++++ b/vllm/v1/metrics/loggers.py
+@@ -599,4 +599,13 @@
+         self.counter_num_preempted_reqs = make_per_engine(
+             counter_num_preempted_reqs, engine_indexes, model_name
++        )
++
++        counter_decode_slo_met = self._counter_cls(
++            name="vllm:decode_slo_met",
++            documentation="Completed requests with TTFT <= 1s and TPOT <= 80ms.",
++            labelnames=labelnames,
++        )
++        self.counter_decode_slo_met = make_per_engine(
++            counter_decode_slo_met, engine_indexes, model_name
+         )
+
+@@ -1054,4 +1063,9 @@
+
+         for finished_request in iteration_stats.finished_requests:
++            if (
++                finished_request.finish_reason in (FinishReason.STOP, FinishReason.LENGTH)
++                and finished_request.meets_decode_slo()
++            ):
++                self.counter_decode_slo_met[engine_idx].inc()
+             self.counter_request_success[finished_request.finish_reason][
+                 engine_idx

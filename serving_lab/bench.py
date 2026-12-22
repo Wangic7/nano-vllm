@@ -54,7 +54,7 @@ def events(lines):
 
 
 def read_metrics(lines, scheduled, clock=time.perf_counter):
-    times, counts = [], []
+    times, counts, sequence = [], [], []
     usage = None
     finished = False
     for event in events(lines):
@@ -72,6 +72,7 @@ def read_metrics(lines, scheduled, clock=time.perf_counter):
                 if ids:
                     times.append((clock() - scheduled) * 1000)
                     counts.append(len(ids))
+                    sequence.extend(ids)
             finish = choice.get("finish_reason")
             if finish is not None:
                 if finish not in ("length", "stop"):
@@ -86,6 +87,7 @@ def read_metrics(lines, scheduled, clock=time.perf_counter):
     # An event can carry multiple token IDs. Never fabricate individual timestamps.
     grouped = any(n > 1 for n in counts)
     return {
+        "output_sha256": trace_hash(sequence),
         "tokens": usage, "ttft_ms": times[0], "grouped": grouped,
         "tpot_ms": (times[-1] - times[0]) / (usage - 1) if len(times) > 1 else None,
         "itl_ms": None if grouped else [b - a for a, b in zip(times, times[1:])],
