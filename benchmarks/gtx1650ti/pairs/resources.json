@@ -1,0 +1,153 @@
+{
+  "device": "NVIDIA GeForce GTX 1650 Ti",
+  "sms": 16,
+  "torch": "2.5.1+cu124",
+  "cuda": "12.4",
+  "dtype": "torch.float16",
+  "kernels": {
+    "paged_gqa": {
+      "threads": 256,
+      "regs_per_thread": 58,
+      "static_shared_bytes": 8320,
+      "local_bytes_per_thread": 0,
+      "max_blocks_per_sm": 4,
+      "theoretical_occupancy": 1.0
+    },
+    "paged_gqa_pair": {
+      "threads": 256,
+      "regs_per_thread": 74,
+      "static_shared_bytes": 16640,
+      "local_bytes_per_thread": 0,
+      "max_blocks_per_sm": 3,
+      "theoretical_occupancy": 0.75
+    },
+    "merge_splits": {
+      "threads": 128,
+      "regs_per_thread": 41,
+      "static_shared_bytes": 0,
+      "local_bytes_per_thread": 0,
+      "max_blocks_per_sm": 8,
+      "theoretical_occupancy": 1.0
+    }
+  },
+  "scope": "isolated merge_splits on repeated all-one states under graph replay",
+  "merge": [
+    {
+      "batch": 1,
+      "splits": 2,
+      "graph_nodes": 100,
+      "rounds_us": [
+        2.134079933166504,
+        2.1270400285720825,
+        2.1264000236988068,
+        2.1247999370098114,
+        2.12799996137619
+      ],
+      "median_us": 2.1270400285720825
+    },
+    {
+      "batch": 1,
+      "splits": 4,
+      "graph_nodes": 100,
+      "rounds_us": [
+        2.0684799551963806,
+        2.070080041885376,
+        2.0691199600696564,
+        2.0684799551963806,
+        2.070399969816208
+      ],
+      "median_us": 2.0691199600696564
+    },
+    {
+      "batch": 1,
+      "splits": 8,
+      "graph_nodes": 100,
+      "rounds_us": [
+        2.6230400800704956,
+        2.6214399933815002,
+        2.621760070323944,
+        2.6230400800704956,
+        2.624959945678711
+      ],
+      "median_us": 2.6230400800704956
+    },
+    {
+      "batch": 4,
+      "splits": 2,
+      "graph_nodes": 100,
+      "rounds_us": [
+        2.4191999435424805,
+        2.417919933795929,
+        2.4185599386692047,
+        2.4195200204849243,
+        2.418240010738373
+      ],
+      "median_us": 2.4185599386692047
+    },
+    {
+      "batch": 4,
+      "splits": 4,
+      "graph_nodes": 100,
+      "rounds_us": [
+        2.5171199440956116,
+        2.5145599246025085,
+        2.5139200687408447,
+        2.519040107727051,
+        2.5177600979804993
+      ],
+      "median_us": 2.5171199440956116
+    },
+    {
+      "batch": 4,
+      "splits": 8,
+      "graph_nodes": 100,
+      "rounds_us": [
+        3.152320086956024,
+        3.1539198756217957,
+        3.1433600187301636,
+        3.152639865875244,
+        3.1539198756217957
+      ],
+      "median_us": 3.152639865875244
+    },
+    {
+      "batch": 16,
+      "splits": 2,
+      "graph_nodes": 100,
+      "rounds_us": [
+        4.187520146369934,
+        4.193280041217804,
+        4.198080003261566,
+        4.200640022754669,
+        4.1945600509643555
+      ],
+      "median_us": 4.1945600509643555
+    },
+    {
+      "batch": 16,
+      "splits": 4,
+      "graph_nodes": 100,
+      "rounds_us": [
+        4.48608011007309,
+        4.489920139312744,
+        4.48608011007309,
+        4.493120014667511,
+        4.4896000623703
+      ],
+      "median_us": 4.4896000623703
+    },
+    {
+      "batch": 16,
+      "splits": 8,
+      "graph_nodes": 100,
+      "rounds_us": [
+        9.17248010635376,
+        9.134079813957214,
+        9.16703999042511,
+        9.175360202789307,
+        9.180480241775513
+      ],
+      "median_us": 9.17248010635376
+    }
+  ]
+}

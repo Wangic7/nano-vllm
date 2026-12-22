@@ -66,6 +66,22 @@ class PolicyTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 calibrate([data, bad])
 
+    def test_distinct_pair_calibration(self):
+        data = tiny([100, 40, 30])
+        with self.assertRaises(ValueError):
+            calibrate([data], q_per_cta=2)
+        data["settings"]["q_per_cta"] = [1, 2]
+        data["results"].extend(row | {"q_per_cta": 2} for row in tiny([100, 50, 90])["results"])
+        self.assertEqual(calibrate([data])["choices"], [[4, 128, 4]])
+        table = calibrate([data], q_per_cta=2)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "pair.json"
+            path.write_text(json.dumps(table))
+            meta = dict(device="GPU A", dtype="torch.bfloat16", backend="both")
+            with self.assertRaises(ValueError):
+                SplitPolicy.load(path, **meta)
+            self.assertEqual(SplitPolicy.load(path, q_per_cta=2, **meta).select([128] * 4), 2)
+
     def test_invalid_benchmark(self):
         for value in (-1, 1, float("nan")):
             with self.assertRaises(ValueError):

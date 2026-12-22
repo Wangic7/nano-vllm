@@ -81,6 +81,7 @@ def replay(engine, trace, clock=perf_counter, pause=sleep, synchronize=None, dec
                 plan = result.decode_plan
                 decode_events.append({
                     "batch": result.decode_tokens, "ms": (now - step_start) * 1000,
+                    "q_per_cta": plan.q_per_cta, "policy_hit": plan.policy_hit,
                     "backend": plan.backend, "splits": plan.splits, "fallback": plan.fallback,
                 })
         for seq_id, token in result.tokens.items():
@@ -130,12 +131,16 @@ def summarize_decode(events, steps):
     """Synchronized host step latency includes scheduling and sampling."""
     times = [event["ms"] for event in events]
     hits = sum(event["backend"] != "baseline" for event in events)
+    lookups = [event["policy_hit"] for event in events if event.get("policy_hit") is not None]
     total = sum(steps.values())
     return {
         "p50_decode_step_ms": median(times) if times else None,
         "p95_decode_step_ms": p95(times),
         "backend_steps": dict(Counter(event["backend"] for event in events)),
         "fallback_steps": dict(Counter(e["fallback"] for e in events if e["fallback"])),
+        "policy_lookups": len(lookups),
+        "policy_hits": sum(lookups),
+        "policy_hit_rate": sum(lookups) / len(lookups) if lookups else None,
         "custom_steps": hits,
         "custom_share_of_decode": hits / len(events) if events else None,
         "custom_share_of_all": hits / total if total else None,
@@ -147,6 +152,7 @@ def main():
     parser.add_argument("--backend", choices=BACKENDS, default="baseline",
                         help="Pure decode only. Independent of --mode (the scheduler).")
     parser.add_argument("--splits", type=int, choices=SPLITS, default=1)
+    parser.add_argument("--q-per-cta", type=int, choices=(1, 2), default=1)
     parser.add_argument("--split-policy", help="Optional offline calibration JSON. --splits is the fallback.")
     parser.add_argument("--decode-max-batch", type=int, default=0)
     parser.add_argument("--decode-min-context", type=int, default=0)
@@ -187,7 +193,7 @@ def main():
     trace_bytes = json.dumps([asdict(request) for request in trace]).encode()
     engine = LLM(
         args.model, enforce_eager=True, greedy=True, tensor_parallel_size=1, max_model_len=4096,
-        decode_backend=args.backend, decode_splits=args.splits,
+        decode_backend=args.backend, decode_splits=args.splits, decode_q_per_cta=args.q_per_cta,
         split_policy_path=args.split_policy,
         decode_max_batch=args.decode_max_batch, decode_min_context=args.decode_min_context,
         inference_dtype=args.dtype, attention_impl=args.attention_impl,

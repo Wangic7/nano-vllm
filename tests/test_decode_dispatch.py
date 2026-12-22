@@ -10,7 +10,7 @@ from nanovllm.kernels.split_policy import SplitPolicy
 
 
 def config(**kwargs):
-    defaults = dict(decode_backend="both", decode_splits=1, decode_min_context=0, decode_max_batch=0,
+    defaults = dict(decode_backend="both", decode_splits=1, decode_q_per_cta=1, decode_min_context=0, decode_max_batch=0,
                     enforce_eager=True, tensor_parallel_size=1, kvcache_block_size=256,
                     hf_config=SimpleNamespace(head_dim=128, attention_bias=False, dtype="torch.float16"))
     return SimpleNamespace(**(defaults | kwargs))
@@ -20,8 +20,8 @@ class DispatchTests(unittest.TestCase):
     def test_policy_only_runs_for_eligible_shapes(self):
         policy = SplitPolicy({(2, 4096): 8})
         cfg = config(decode_splits=2, decode_min_context=128)
-        self.assertEqual(select_decode(cfg, [4096, 4096], policy), DecodePlan("both", 8))
-        self.assertEqual(select_decode(cfg, [4096, 512], policy), DecodePlan("both", 2))
+        self.assertEqual(select_decode(cfg, [4096, 4096], policy), DecodePlan("both", 8, policy_hit=True))
+        self.assertEqual(select_decode(cfg, [4096, 512], policy), DecodePlan("both", 2, policy_hit=False))
         self.assertEqual(select_decode(cfg, [4096, 127], policy).fallback, "context")
         with self.assertRaises(ValueError):
             validate_options(config(decode_backend="triton", split_policy_path="policy.json"))
@@ -34,8 +34,22 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(select_decode(config(decode_splits=8), [512]), DecodePlan("both", 8))
         validate_options(config(decode_backend="baseline", enforce_eager=False, tensor_parallel_size=2))
 
+    def test_head_pair_and_policy_coverage(self):
+        cfg = config(decode_q_per_cta=2)
+        cfg.hf_config.num_attention_heads, cfg.hf_config.num_key_value_heads = 16, 8
+        validate_options(cfg)
+        policy = SplitPolicy({(1, 256): 1})
+        plans = [select_decode(cfg, [n], policy) for n in (256, 257)]
+        self.assertEqual(plans[0], DecodePlan("both", q_per_cta=2, policy_hit=True))
+        stats = summarize_decode([dict(ms=1, backend=p.backend, fallback=p.fallback, policy_hit=p.policy_hit)
+                                  for p in plans], {"decode": 2})
+        self.assertEqual(stats["policy_hit_rate"], 0.5)
+        cfg.hf_config.num_attention_heads = 24
+        self.assertEqual(select_decode(cfg, [256], policy).fallback, "head_group")
+
     def test_invalid_options(self):
-        for options in (dict(decode_backend="typo"), dict(decode_splits=3),
+        for options in (dict(decode_backend="typo"), dict(decode_splits=3), dict(decode_q_per_cta=True),
+                        dict(decode_q_per_cta=3), dict(decode_q_per_cta=2, decode_backend="baseline"),
                         dict(decode_backend="triton", decode_splits=2),
                         dict(enforce_eager=False), dict(tensor_parallel_size=2),
                         dict(decode_max_batch=-1), dict(decode_min_context=-1)):

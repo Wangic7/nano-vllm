@@ -129,10 +129,10 @@ def build_functions(case, impl):
             softmax_scale=128 ** -0.5, causal=True,
         ).squeeze(1)
 
-    def choose(mode, splits):
+    def choose(mode, splits, q_per_cta):
         pre = fused if mode in ("triton", "both") else original
         def cuda(q):
-            return paged_decode(q.contiguous(), *cache_args, splits=splits)
+            return paged_decode(q.contiguous(), *cache_args, splits=splits, q_per_cta=q_per_cta)
         return pre, cuda if mode in ("cuda", "both") else attention
     return choose
 
@@ -173,16 +173,17 @@ def run_case(case, args, rng):
     methods = {}
     records = {}
     for mode in args.modes:
-        for splits in args.splits if mode in ("cuda", "both") else (1,):
-            pre, attend = choose(mode, splits)
+        variants = [(s, h) for s in args.splits for h in args.q_per_cta] if mode in ("cuda", "both") else [(1, 1)]
+        for splits, heads in variants:
+            pre, attend = choose(mode, splits, heads)
             q, errors = check(case, expected, pre, attend)
-            key = mode, splits
+            key = mode, splits, heads
             methods[key] = {
                 "prepare": pre,
                 "attention": lambda att=attend, x=q: att(x),
                 "combined": lambda att=attend, p=pre: att(p()),
             }
-            records[key] = dict(**shape, mode=mode, splits=splits, max_abs_error=errors,
+            records[key] = dict(**shape, mode=mode, splits=splits, q_per_cta=heads, max_abs_error=errors,
                                 rounds_us={name: [] for name in methods[key]})
             for _ in range(args.warmup):
                 methods[key]["combined"]()
@@ -196,7 +197,7 @@ def run_case(case, args, rng):
     for r in records.values():
         r["median_us"] = {stage: median(values) for stage, values in r["rounds_us"].items()}
         print(f"batch={r['batch']:>2} len={r['context_max']:>4} {r['mode']:>8} "
-              f"splits={r['splits']} combined={r['median_us']['combined']:.2f} us", flush=True)
+              f"splits={r['splits']} q/cta={r['q_per_cta']} attn={r['median_us']['attention']:.2f} combined={r['median_us']['combined']:.2f} us", flush=True)
     return list(records.values())
 
 @torch.inference_mode()
@@ -205,6 +206,8 @@ def main():
     parser.add_argument("--batches", type=int, nargs="+", default=[1, 4, 16, 32])
     parser.add_argument("--lengths", type=int, nargs="+", default=[256, 1024, 2048, 4096])
     parser.add_argument("--splits", type=int, nargs="+", choices=SPLITS, default=[1])
+    parser.add_argument("--q-per-cta", type=int, nargs="+", choices=(1, 2), default=[1],
+                        help="Query heads per CUDA block. Use 1 2 for an interleaved comparison.")
     parser.add_argument("--modes", nargs="+", choices=BACKENDS, default=list(BACKENDS))
     parser.add_argument("--dtype", choices=("fp16", "bf16"), default="bf16")
     parser.add_argument("--attention-impl", choices=("flash", "sdpa"), default="flash")
@@ -215,6 +218,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--snapshot", type=Path, help="Instead of synthetic inputs, replay one saved layer")
     args = parser.parse_args()
+    if 2 in args.q_per_cta and not {"cuda", "both"}.intersection(args.modes):
+        parser.error("Two query heads per block require CUDA attention")
     if min(args.iters, args.warmup, args.rounds, *args.batches, *args.lengths) < 1:
         parser.error("All dimensions, warmup, iters and rounds must be positive")
     if not torch.cuda.is_available():

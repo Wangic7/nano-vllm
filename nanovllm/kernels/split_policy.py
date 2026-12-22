@@ -16,7 +16,7 @@ class SplitPolicy:
     choices: dict[tuple[int, int], int]
 
     @classmethod
-    def load(cls, path, *, device: str, dtype: str, backend: str):
+    def load(cls, path, *, device: str, dtype: str, backend: str, q_per_cta: int = 1):
         """Validate the table once during engine setup. Do not read a GPU in select."""
         table = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(table, dict) or table.get("format") != FORMAT:
@@ -27,6 +27,10 @@ class SplitPolicy:
             if table.get(field) != expected:
                 raise ValueError(f"Split policy {field} mismatch: expected {expected!r}, got {table.get(field)!r}")
 
+        # Legacy grids were exclusively one-head-per-block.
+        heads = table.get("q_per_cta", 1)
+        if type(heads) is not int or heads not in (1, 2) or heads != q_per_cta:
+            raise ValueError("Split policy q_per_cta mismatch")
         rows = table.get("choices")
         if not isinstance(rows, list) or not rows:
             raise ValueError("Split policy requires a non-empty choices list")
@@ -40,8 +44,11 @@ class SplitPolicy:
             choices[batch, length] = splits
         return cls(choices)
 
-    def select(self, lengths: Sequence[int], fallback: int = 1) -> int:
+    def lookup(self, lengths: Sequence[int]) -> int | None:
         """Use host lengths including the current token. Never extrapolate."""
         if not lengths or any(n != lengths[0] for n in lengths):
-            return fallback
-        return self.choices.get((len(lengths), lengths[0]), fallback)
+            return None
+        return self.choices.get((len(lengths), lengths[0]))
+
+    def select(self, lengths: Sequence[int], fallback: int = 1) -> int:
+        return self.lookup(lengths) or fallback

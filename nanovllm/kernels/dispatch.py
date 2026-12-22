@@ -12,11 +12,17 @@ class DecodePlan:
     backend: str = "baseline"
     splits: int = 1
     fallback: str | None = None
+    q_per_cta: int = 1
+    policy_hit: bool | None = None
 
 
 def validate_options(config):
     if config.decode_backend not in BACKENDS:
         raise ValueError(f"decode_backend must be one of {BACKENDS}")
+    if type(config.decode_q_per_cta) is not int or config.decode_q_per_cta not in (1, 2):
+        raise ValueError("decode_q_per_cta must be 1 or 2")
+    if config.decode_q_per_cta == 2 and config.decode_backend not in ("cuda", "both"):
+        raise ValueError("Sharing KV reads requires the CUDA attention backend")
     if config.decode_splits not in SPLITS:
         raise ValueError(f"decode_splits must be one of {SPLITS}")
     if config.decode_splits != 1 and config.decode_backend not in ("cuda", "both"):
@@ -38,7 +44,8 @@ def load_policy(config, device):
     if layout != (16, 8, 128, 256):
         raise ValueError("Calibration requires Qwen3-0.6B geometry (16 Q, 8 KV, D=128, page=256)")
     return SplitPolicy.load(config.split_policy_path, device=device,
-                            dtype=str(model.dtype), backend=config.decode_backend)
+                            dtype=str(model.dtype), backend=config.decode_backend,
+                            q_per_cta=config.decode_q_per_cta)
 
 
 def select_decode(config, lengths, policy=None):
@@ -58,7 +65,9 @@ def select_decode(config, lengths, policy=None):
         return DecodePlan(fallback="qkv_bias")
     if str(model.dtype) not in ("torch.float16", "torch.bfloat16"):
         return DecodePlan(fallback="dtype")
-    splits = config.decode_splits
-    if policy is not None:
-        splits = policy.select(lengths, fallback=splits)
-    return DecodePlan(backend, splits)
+    heads = config.decode_q_per_cta
+    if heads == 2 and model.num_attention_heads % (2 * model.num_key_value_heads):
+        return DecodePlan(fallback="head_group")
+    chosen = policy.lookup(lengths) if policy is not None else None
+    return DecodePlan(backend, chosen or config.decode_splits, q_per_cta=heads,
+                      policy_hit=None if policy is None else chosen is not None)

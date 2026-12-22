@@ -39,11 +39,14 @@ class PagedDecodeTests(unittest.TestCase):
         for splits in (1, 2, 4, 8):
             with self.subTest(dtype=q.dtype, splits=splits):
                 out = paged_decode(q, keys, values, lengths, pages, scale, splits=splits)
+                pair = paged_decode(q, keys, values, lengths, pages, scale, splits=splits, q_per_cta=2)
+                torch.testing.assert_close(pair.float(), expected, rtol=atol, atol=atol)
+                torch.testing.assert_close(pair, out, atol=0, rtol=0)
                 self.assertEqual(out.dtype, q.dtype)
                 torch.testing.assert_close(out.float(), expected, rtol=atol, atol=atol)
 
     def test_lengths_page_boundaries_and_permuted_pages(self):
-        lengths = [1, 255, 256, 257, 511, 512, 513, 2053]
+        lengths = [1, 2, 7, 15, 16, 17, 255, 256, 257, 511, 512, 513, 2053]
         counts = [(n + 255) // 256 for n in lengths]
         dtypes = [torch.float16]
         if torch.cuda.get_device_capability()[0] >= 8:
@@ -71,9 +74,21 @@ class PagedDecodeTests(unittest.TestCase):
         lens = torch.tensor([0, 1, 1, 257], device="cuda", dtype=torch.int32)
         pages = torch.tensor([[-1], [-1], [1], [0]], device="cuda", dtype=torch.int32)
         for splits in (1, 8):
-            out = paged_decode(q, cache, cache.clone(), lens, pages, 128 ** -0.5, splits)
-            self.assertTrue((out[0] == 0).all().item())
-            self.assertTrue(out[1:].isnan().all().item())
+            for heads in (1, 2):
+                out = paged_decode(q, cache, cache.clone(), lens, pages, 128 ** -0.5, splits, q_per_cta=heads)
+                self.assertTrue((out[0] == 0).all().item())
+                self.assertTrue(out[1:].isnan().all().item())
+
+    def test_pair_must_not_cross_a_kv_group(self):
+        from nanovllm.kernels.paged_decode import paged_decode
+        q = torch.randn(1, 6, 128, device="cuda", dtype=torch.float16)
+        cache = q.new_ones(1, 256, 2, 128)
+        lens = torch.tensor([1], device="cuda", dtype=torch.int32)
+        pages = torch.tensor([[0]], device="cuda", dtype=torch.int32)
+        for heads in (True, 0, 2, 3):
+            with self.assertRaisesRegex(ValueError, "q_per_cta"):
+                paged_decode(q, cache, cache.clone(), lens, pages, 1., q_per_cta=heads)
+        self.check_splits(q.new_ones(1, 8, 128), cache, cache.clone(), lens, pages, 1.)
 
     def test_dominant_last_token(self):
         # A huge logit in a one-token tail exercises stable cross-split merging.

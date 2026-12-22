@@ -29,6 +29,7 @@ class Config:
     split_policy_path: str | None = None
     decode_max_batch: int = 0
     decode_min_context: int = 0
+    decode_q_per_cta: int = 1
 
     def __post_init__(self):
         validate_options(self)

@@ -84,6 +84,7 @@ class Attention(nn.Module):
             return paged_decode(
                 q.contiguous(), self.k_cache, self.v_cache, context.context_lens,
                 context.block_tables, self.scale, context.decode.splits,
+                q_per_cta=context.decode.q_per_cta,
             )
 
         if context.attention_impl == "sdpa":

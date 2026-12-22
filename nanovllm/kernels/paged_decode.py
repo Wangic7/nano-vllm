@@ -80,7 +80,7 @@ def _kernels(device, dtype):
         _check(driver.cuModuleGetFunction(ct.byref(func), module, name), "cuModuleGetFunction")
         return func
 
-    return driver, resolve(b"paged_gqa"), resolve(b"merge_splits")
+    return driver, (resolve(b"paged_gqa"), resolve(b"paged_gqa_pair")), resolve(b"merge_splits")
 
 
 def _launch(driver, func, rows, splits, threads, stream, *args):
@@ -89,9 +89,10 @@ def _launch(driver, func, rows, splits, threads, stream, *args):
                                 ct.c_void_p(stream), params, None), "cuLaunchKernel")
 
 
-def paged_decode(q, k_cache, v_cache, context_lens, block_tables, scale, splits=1):
+def paged_decode(q, k_cache, v_cache, context_lens, block_tables, scale, splits=1, *, q_per_cta=1):
     """Decode q[B,Hq,128] over KV pages [blocks,256,Hkv,128] on the current stream.
 
+    q_per_cta=2 shares K/V loads across adjacent Q heads in the same KV group.
     Each length includes the current token, already stored in the cache.
     Empty rows return zero. Padding beyond the active length is ignored.
     Invalid active page IDs or lengths produce NaN rows without a CPU sync.
@@ -119,6 +120,8 @@ def paged_decode(q, k_cache, v_cache, context_lens, block_tables, scale, splits=
     width = block_tables.shape[1]
     if not width or max(width, blocks, batch * heads) >= 2**31:
         raise ValueError("invalid grid or page table dimensions")
+    if type(q_per_cta) is not int or q_per_cta not in (1, 2) or (heads // kv_heads) % q_per_cta:
+        raise ValueError("q_per_cta must be 1 or 2 and divide the number of Q heads per KV head")
     if type(splits) is not int or splits not in (1, 2, 4, 8):
         raise ValueError("splits must be one of 1, 2, 4, 8")
     if type(scale) not in (int, float) or not 0 < scale or not isfinite(ct.c_float(scale).value):
@@ -135,7 +138,7 @@ def paged_decode(q, k_cache, v_cache, context_lens, block_tables, scale, splits=
         partial = torch.empty((rows, splits, 130), device=q.device, dtype=torch.float32) if splits > 1 else None
         state = ct.c_void_p(partial.data_ptr() if partial is not None else 0)
         result = ct.c_void_p(out.data_ptr())
-        _launch(driver, decode, rows, splits, 256, stream,
+        _launch(driver, decode[q_per_cta - 1], rows // q_per_cta, splits, 256, stream,
                 *(ct.c_void_p(t.data_ptr()) for t in tensors), result, state,
                 ct.c_int(heads), ct.c_int(kv_heads), ct.c_int(blocks), ct.c_int(width), ct.c_float(scale))
         if splits > 1:

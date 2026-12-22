@@ -24,10 +24,12 @@ def _dimensions(values):
     return sorted(values)
 
 
-def _grid(report, backend):
+def _grid(report, backend, q_per_cta):
     settings = report["settings"]
     if settings.get("snapshot") or backend not in settings["modes"]:
         raise ValueError("Expected a synthetic grid containing the requested backend")
+    if q_per_cta not in _dimensions(settings.get("q_per_cta", [1])):
+        raise ValueError("Missing requested q_per_cta variant")
     device = report["device"]
     dtype = DTYPES[settings["dtype"]]
     if not isinstance(device, str) or not device.strip():
@@ -39,7 +41,9 @@ def _grid(report, backend):
     lengths = _dimensions(settings["lengths"])
     values = {}
     for row in report["results"]:
-        if row["mode"] != backend:
+        if type(row.get("q_per_cta", 1)) is not int:
+            raise ValueError("Expected integer q_per_cta")
+        if row["mode"] != backend or row.get("q_per_cta", 1) != q_per_cta:
             continue
         key = row["batch"], row["context_max"], row["splits"]
         if (any(type(n) is not int for n in key) or key in values or row["dtype"] != dtype
@@ -58,20 +62,22 @@ def _grid(report, backend):
     if set(values) != set(product(batches, lengths, splits)):
         raise ValueError("Results do not cover the declared calibration grid")
     # The chosen backend runs custom attention in both cases.
-    metadata = dict(device=device, dtype=dtype, backend=backend,
+    metadata = dict(q_per_cta=q_per_cta, device=device, dtype=dtype, backend=backend,
                     versions={k: report[k] for k in ("cuda", "torch", "triton")})
     return metadata, values
 
 
-def calibrate(reports, *, backend="both", min_gain=0.05):
+def calibrate(reports, *, backend="both", min_gain=0.05, q_per_cta=1):
     """Require identical grids. Each report has equal weight, regardless of round count."""
+    if type(q_per_cta) is not int or q_per_cta not in (1, 2):
+        raise ValueError("q_per_cta must be 1 or 2")
     if backend not in BACKENDS or not 0 <= min_gain < 1:
         raise ValueError("Require input grids, backend cuda or both, and 0 <= min_gain < 1")
     grids = []
     first = None
     for report in reports:
         try:
-            meta, grid = _grid(report, backend)
+            meta, grid = _grid(report, backend, q_per_cta)
         except (KeyError, TypeError, OverflowError) as exc:
             raise ValueError(f"Malformed bench_decode report: {exc}") from exc
         if grids and (meta != first or grid.keys() != grids[0].keys()):
@@ -96,6 +102,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("grids", type=Path, nargs="+", help="bench_decode synthetic JSON report(s)")
     parser.add_argument("--backend", choices=BACKENDS, default="both")
+    parser.add_argument("--q-per-cta", type=int, choices=(1, 2), default=1)
     parser.add_argument("--min-gain", type=float, default=0.05,
                         help="Minimum fractional time reduction vs one split (default: 0.05)")
     parser.add_argument("--output", type=Path, required=True)
@@ -105,7 +112,7 @@ def main():
         parser.error("Inputs and output must have distinct paths")
     try:
         reports = [json.loads(p.read_text(encoding="utf-8")) for p in args.grids]
-        table = calibrate(reports, backend=args.backend, min_gain=args.min_gain)
+        table = calibrate(reports, backend=args.backend, min_gain=args.min_gain, q_per_cta=args.q_per_cta)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(table, ensure_ascii=False) + "\n", encoding="utf-8")
     except (ValueError, OSError) as exc:

@@ -37,11 +37,13 @@ class MixedGPUTests(unittest.TestCase):
         config = runner.config
         reference = None
         params = SamplingParams(max_tokens=5, ignore_eos=True)
-        old = (config.decode_backend, config.decode_splits, engine.scheduler.policy)
+        old = (config.decode_backend, config.decode_splits, config.decode_q_per_cta, engine.scheduler.policy)
         engine.scheduler.policy = "mixed"
         try:
-            for backend in ("baseline", "cuda", "triton", "both"):
-                with self.subTest(backend=backend):
+            for backend, heads in (("baseline", 1), ("cuda", 1), ("triton", 1), ("both", 1),
+                                   ("cuda", 2), ("both", 2)):
+                with self.subTest(backend=backend, heads=heads):
+                    config.decode_q_per_cta = heads
                     engine.scheduler.reset_prefix_cache()
                     config.decode_backend = backend
                     config.decode_splits = 2 if backend in ("cuda", "both") else 1
@@ -55,6 +57,7 @@ class MixedGPUTests(unittest.TestCase):
                         with patch.object(attention, "store_kvcache", wraps=attention.store_kvcache) as scatter:
                             pure = engine.step_with_events()
                             self.assertEqual(pure.decode_plan.backend, backend)
+                            self.assertEqual(pure.decode_plan.q_per_cta, heads)
                             self.assertEqual(scatter.call_count, 0 if backend in ("triton", "both")
                                              else config.hf_config.num_hidden_layers)
                             tokens[first].append(pure.tokens[first])
@@ -84,7 +87,7 @@ class MixedGPUTests(unittest.TestCase):
                         for got, expected in zip(logits, reference[1], strict=True):
                             torch.testing.assert_close(got, expected, rtol=0.03, atol=0.08)
         finally:
-            config.decode_backend, config.decode_splits, engine.scheduler.policy = old
+            config.decode_backend, config.decode_splits, config.decode_q_per_cta, engine.scheduler.policy = old
 
     def test_mixed_step_matches_separate_forwards_and_kv_writes(self):
         import torch
