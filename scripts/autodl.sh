@@ -18,9 +18,11 @@ mkdir -p runs
 "$py" -c 'import torch,triton; assert torch.cuda.is_available() and torch.cuda.get_device_capability()[0]>=8, "Please use an SM80+ CUDA GPU"; print(torch.cuda.get_device_name(),torch.__version__,torch.version.cuda,triton.__version__)'
 # This smoke test needs neither the checkpoint nor FlashAttention.
 "$py" bench_decode.py --modes both --dtype bf16 --batches 1 4 --lengths 257 1024 \
-  --splits 1 2 4 8 --warmup 5 --iters 10 --rounds 2 --output runs/smoke.json 2>&1 | tee runs/smoke.log
-echo "SMOKE OK  (16 cases)"
+  --q-per-cta 1 2 --splits 1 2 4 8 --warmup 5 --iters 10 --rounds 2 --output runs/smoke.json 2>&1 | tee runs/smoke.log
+echo "SMOKE OK  (32 cases)"
 if [ "$stage" = smoke ]; then exit 0; fi
 "$py" scripts/prepare_autodl.py --model "$model" 2>&1 | tee runs/prepare.log
 export HF_HUB_OFFLINE=1
-"$py" scripts/run_decode.py "$stage" --model "$model"
+extra=()
+if [ "${NANOVLLM_FLASHINFER:-0}" = 1 ]; then extra+=(--flashinfer); fi
+"$py" scripts/run_decode.py "$stage" --model "$model" "${extra[@]}"

@@ -97,6 +97,25 @@ class Case:
             cache.flatten(0, 1).index_copy_(0, self.slots.long(), values)
 
 
+def flashinfer_pages(lengths, pages):
+    """Padded block tables -> FlashInfer int32 CSR, preserving logical order."""
+    counts = (lengths - 1) // 256 + 1
+    indptr = torch.cat((counts.new_zeros(1), counts.cumsum(0, dtype=torch.int32)))
+    active = torch.arange(pages.shape[1], device=pages.device)[None, :] < counts[:, None]
+    return indptr, pages[active], (lengths - 1) % 256 + 1
+
+
+def plan_flashinfer(case):
+    from flashinfer import BatchDecodeWithPagedKVCacheWrapper
+
+    # plan() and page conversion are per batch, reusable across model layers.
+    workspace = torch.empty(128 * 2**20, dtype=torch.uint8, device=case.qkv.device)
+    wrapper = BatchDecodeWithPagedKVCacheWrapper(workspace, "NHD", use_tensor_cores=False)
+    wrapper.plan(*flashinfer_pages(case.lengths, case.pages), 16, 8, 128, 256,
+                 q_data_type=case.qkv.dtype, kv_data_type=case.qkv.dtype, sm_scale=128 ** -0.5)
+    return lambda q: wrapper.run(q.contiguous(), (case.k_cache, case.v_cache))
+
+
 def build_functions(case, impl):
     from nanovllm.kernels.fused_qkv import fused_qkv
     from nanovllm.kernels.paged_decode import paged_decode
@@ -130,6 +149,8 @@ def build_functions(case, impl):
         ).squeeze(1)
 
     def choose(mode, splits, q_per_cta):
+        if mode == "flashinfer":
+            return fused, plan_flashinfer(case)
         pre = fused if mode in ("triton", "both") else original
         def cuda(q):
             return paged_decode(q.contiguous(), *cache_args, splits=splits, q_per_cta=q_per_cta)
@@ -208,7 +229,7 @@ def main():
     parser.add_argument("--splits", type=int, nargs="+", choices=SPLITS, default=[1])
     parser.add_argument("--q-per-cta", type=int, nargs="+", choices=(1, 2), default=[1],
                         help="Query heads per CUDA block. Use 1 2 for an interleaved comparison.")
-    parser.add_argument("--modes", nargs="+", choices=BACKENDS, default=list(BACKENDS))
+    parser.add_argument("--modes", nargs="+", choices=(*BACKENDS, "flashinfer"), default=list(BACKENDS))
     parser.add_argument("--dtype", choices=("fp16", "bf16"), default="bf16")
     parser.add_argument("--attention-impl", choices=("flash", "sdpa"), default="flash")
     parser.add_argument("--warmup", type=int, default=20)
@@ -236,6 +257,9 @@ def main():
     }
     if args.attention_impl == "flash" and any(m in ("baseline", "triton") for m in args.modes):
         report["flash_attn"] = version("flash-attn")
+    if "flashinfer" in args.modes:
+        report["flashinfer"] = version("flashinfer-python")
+        report["flashinfer_scope"] = "NHD, use_tensor_cores=False. CSR construction and plan excluded."
     rng = random.Random(args.seed)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     if args.snapshot:

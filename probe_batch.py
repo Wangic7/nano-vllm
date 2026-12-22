@@ -4,6 +4,7 @@ from dataclasses import asdict
 import hashlib
 import json
 from pathlib import Path
+from importlib.metadata import version
 
 from bench_online import make_trace
 from nanovllm import SamplingParams
@@ -22,6 +23,37 @@ def inputs(peers):
     return trace[51].prompt, [r.prompt for r in trace if r.kind == "short"][:peers]
 
 
+def check_chunk(prompt, index, decodes, ids, positions, offsets, kv_offsets, slots, sample_rows, tables):
+    """Validate the actual packed arrays passed to the model for this controlled trace."""
+    start = index * 256
+    tail = decodes + 255
+    expected_offsets = list(range(decodes + 1)) + [tail + 1]
+    peer_length = 65 + index
+    expected_kv = [i * peer_length for i in range(decodes + 1)]
+    expected_kv.append(expected_kv[-1] + start + 256)
+    if (offsets != expected_offsets or kv_offsets != expected_kv
+            or ids[decodes:] != prompt[start:start + 256]
+            or positions != [peer_length - 1] * decodes + list(range(start, start + 256))):
+        raise ValueError("Packed input or sequence offsets differ from the controlled batch")
+    if sample_rows != list(range(decodes)) + ([tail] if index == 7 else []):
+        raise ValueError("Unexpected sampling row")
+    if (len(slots) != tail + 1 or len(set(slots)) != len(slots) or min(slots) < 0
+            or slots[decodes] % 256 or slots[decodes:] != list(range(slots[decodes], slots[-1] + 1))):
+        raise ValueError("Unexpected slot range or alias")
+    if tables is not None:
+        expected = [tables[min(i, decodes)][pos // 256] * 256 + pos % 256
+                    for i, pos in enumerate(positions)]
+        if slots != expected:
+            raise ValueError("Slot mapping disagrees with block tables")
+    elif index or decodes:
+        raise ValueError("Missing page table for history")
+    return dict(chunk=index, packed_input_sha256=hashlib.sha256(json.dumps(ids).encode()).hexdigest(),
+                target_input_sha256=hashlib.sha256(json.dumps(ids[decodes:]).encode()).hexdigest(),
+                peer_tokens=ids[:decodes], cu_q=offsets, cu_k=kv_offsets, sample_rows=sample_rows,
+                peer_slots=slots[:decodes], target_slot_range=[slots[decodes], slots[-1] + 1],
+                block_tables=tables)
+
+
 def run_one(engine, policy, prompt, peers):
     engine.scheduler.reset_prefix_cache()
     engine.scheduler.policy = policy
@@ -35,6 +67,25 @@ def run_one(engine, policy, prompt, peers):
     outputs = []
     layers = []
     hooks = []
+    chunks, writes = [], []
+    runner = engine.model_runner
+
+    def capture_inputs(module, args):
+        from nanovllm.utils.context import get_context
+        ctx = get_context()
+        ids, positions = [t.tolist() for t in args]
+        cu_q = ctx.cu_seqlens_q.tolist()
+        cu_k = ctx.cu_seqlens_k.tolist()
+        slots = ctx.slot_mapping.tolist()
+        tables = ctx.block_tables.tolist() if ctx.block_tables is not None else None
+        rows = (ctx.logit_indices.tolist() if ctx.logit_indices is not None else
+                [n - 1 for n in cu_q[1:]] if decodes or i == 7 else [])
+        record = check_chunk(prompt, i, decodes, ids, positions, cu_q, cu_k, slots, rows, tables)
+        if tables and tables[-1][:i] != [r["target_slot_range"][0] // 256 for r in chunks]:
+            raise ValueError("Target history pages changed")
+        chunks.append(record)
+        # Poison only the as-yet unwritten target page. No timing from this run is used.
+        runner.kv_cache[:, :, slots[-1] // 256].fill_(float("nan"))
 
     def hidden_hook(module, args, out):
         layers.append(out[0][-1].detach().float() + out[1][-1].detach().float())
@@ -43,12 +94,18 @@ def run_one(engine, policy, prompt, peers):
         outputs.append(out[-1].detach().float().clone())
 
     try:
+        hooks.append(model.register_forward_pre_hook(capture_inputs))
         for i in range(8):
             if i == 7:
                 # Mixed schedules decodes first, then this single prefill as the last row.
                 hooks.extend(layer.register_forward_hook(hidden_hook) for layer in model.model.layers)
                 hooks.append(model.lm_head.register_forward_hook(logit_hook))
             step = engine.step_with_events()
+            page = chunks[-1]["target_slot_range"][0] // 256
+            written = runner.kv_cache[:, :, page]
+            if not written.isfinite().all().item():
+                raise ValueError("Incomplete or nonfinite target KV writes")
+            writes.append(written[:, :, -1].clone())
             if (step.prefill_tokens, step.decode_tokens) != (256, decodes):
                 raise RuntimeError("Unexpected batch composition")
             if (target in step.tokens) != (i == 7):
@@ -60,12 +117,12 @@ def run_one(engine, policy, prompt, peers):
         raise RuntimeError("Target logit capture failed")
     while not engine.is_finished():
         engine.step_with_events()
-    return outputs[0], layers
+    return outputs[0], layers, chunks, writes
 
 
 def summary(logits):
     values, ids = logits.topk(2)
-    return {"top2": ids.tolist(), "margin": (values[0] - values[1]).item(),
+    return {"top2": ids.tolist(), "logit_291": logits[291].item(), "logit_287": logits[287].item(), "margin": (values[0] - values[1]).item(),
             "logit_291_minus_287": (logits[291] - logits[287]).item()}
 
 
@@ -78,10 +135,18 @@ def compare(args, prompt, peers):
                  prefill_chunk_size=256, num_kvcache_blocks=16,
                  attention_impl=args.attention_impl, inference_dtype=args.dtype)
     try:
-        a, first = run_one(engine, "prefill_first", prompt, peers)
-        c, mixed = run_one(engine, "mixed", prompt, peers)
+        a, first, chunks_a, kv_a = run_one(engine, "prefill_first", prompt, peers)
+        c, mixed, chunks_c, kv_c = run_one(engine, "mixed", prompt, peers)
+        if [r["target_input_sha256"] for r in chunks_a] != [r["target_input_sha256"] for r in chunks_c]:
+            raise ValueError("Different target chunks")
+        kv_delta = [(x.float() - y.float()).abs().amax(dim=(1, 2, 3)).tolist()
+                    for x, y in zip(kv_a, kv_c, strict=True)]
         delta = [(x - y).abs().max().item() for x, y in zip(first, mixed, strict=True)]
-        return {"gpu": torch.cuda.get_device_name(), "torch": str(torch.__version__),
+        packages = ["triton", "transformers"] + (["flash-attn"] if args.attention_impl == "flash" else [])
+        return {"versions": {p: version(p) for p in packages}, "cuda": torch.version.cuda,
+                "chunks": {"prefill_first": chunks_a, "mixed": chunks_c},
+                "chunk_last_slot_max_abs_delta_k_v": kv_delta,
+                "gpu": torch.cuda.get_device_name(), "torch": str(torch.__version__),
                 "dtype": str(engine.model_runner.config.hf_config.dtype),
                 "attention": args.attention_impl, "model_type": engine.model_runner.config.hf_config.model_type,
                 "prefill_first": summary(a), "mixed": summary(c),

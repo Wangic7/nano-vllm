@@ -1,0 +1,124 @@
+{
+  "gpu": "NVIDIA GeForce GTX 1650 Ti",
+  "capability": [
+    7,
+    5
+  ],
+  "cuda": "12.4",
+  "python": "3.12.3",
+  "versions": {
+    "torch": "2.5.1",
+    "triton": "3.1.0",
+    "transformers": "4.57.6",
+    "xxhash": "3.5.0",
+    "safetensors": "0.6.2"
+  },
+  "stage": "quick",
+  "scope": "FP16 + SDPA pipeline check only. No FlashAttention calls. Four synthetic short requests, eight tokens each.",
+  "tests": {
+    "ran": 47,
+    "skipped": [
+      "test_bf16"
+    ]
+  },
+  "grid": {
+    "cases": 72,
+    "max_abs_error": {
+      "q": 0.00390625,
+      "k": 0.00390625,
+      "v": 0.0,
+      "attention": 0.00024899840354919434
+    }
+  },
+  "layer3": {
+    "cases": 18,
+    "max_abs_error": {
+      "q": 0.0078125,
+      "k": 0.0625,
+      "v": 0.0,
+      "attention": 0.0034431815147399902
+    }
+  },
+  "online": {
+    "short-1-baseline": {
+      "steps": {
+        "prefill": 1,
+        "decode": 7,
+        "mixed": 1
+      },
+      "completed_requests": 4,
+      "incomplete_requests": 0,
+      "backend_steps": {
+        "baseline": 7
+      },
+      "fallback_steps": {},
+      "trace_sha256": "95d556590b49adcb93921e321ab661ac6a95abfa9cd7d3daeeaef637a48ec157",
+      "q_per_cta": 1,
+      "sequences_sha256": "8c2ea9e26058e1270ad48e8fe5ed5ad83ad72c9b1533adcc13e2d6e837fed808"
+    },
+    "short-1-both-pair": {
+      "steps": {
+        "prefill": 1,
+        "decode": 7,
+        "mixed": 1
+      },
+      "completed_requests": 4,
+      "incomplete_requests": 0,
+      "backend_steps": {
+        "both": 7
+      },
+      "fallback_steps": {},
+      "trace_sha256": "95d556590b49adcb93921e321ab661ac6a95abfa9cd7d3daeeaef637a48ec157",
+      "q_per_cta": 2,
+      "sequences_sha256": "8c2ea9e26058e1270ad48e8fe5ed5ad83ad72c9b1533adcc13e2d6e837fed808"
+    },
+    "short-1-both": {
+      "steps": {
+        "prefill": 1,
+        "decode": 7,
+        "mixed": 1
+      },
+      "completed_requests": 4,
+      "incomplete_requests": 0,
+      "backend_steps": {
+        "both": 7
+      },
+      "fallback_steps": {},
+      "trace_sha256": "95d556590b49adcb93921e321ab661ac6a95abfa9cd7d3daeeaef637a48ec157",
+      "q_per_cta": 1,
+      "sequences_sha256": "8c2ea9e26058e1270ad48e8fe5ed5ad83ad72c9b1533adcc13e2d6e837fed808"
+    },
+    "short-1-cuda": {
+      "steps": {
+        "prefill": 1,
+        "decode": 7,
+        "mixed": 1
+      },
+      "completed_requests": 4,
+      "incomplete_requests": 0,
+      "backend_steps": {
+        "cuda": 7
+      },
+      "fallback_steps": {},
+      "trace_sha256": "95d556590b49adcb93921e321ab661ac6a95abfa9cd7d3daeeaef637a48ec157",
+      "q_per_cta": 1,
+      "sequences_sha256": "8c2ea9e26058e1270ad48e8fe5ed5ad83ad72c9b1533adcc13e2d6e837fed808"
+    },
+    "short-1-triton": {
+      "steps": {
+        "prefill": 1,
+        "decode": 7,
+        "mixed": 1
+      },
+      "completed_requests": 4,
+      "incomplete_requests": 0,
+      "backend_steps": {
+        "triton": 7
+      },
+      "fallback_steps": {},
+      "trace_sha256": "95d556590b49adcb93921e321ab661ac6a95abfa9cd7d3daeeaef637a48ec157",
+      "q_per_cta": 1,
+      "sequences_sha256": "8c2ea9e26058e1270ad48e8fe5ed5ad83ad72c9b1533adcc13e2d6e837fed808"
+    }
+  }
+}

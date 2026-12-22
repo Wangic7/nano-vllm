@@ -29,4 +29,14 @@ GTX 1650 Ti，PyTorch 2.5.1+cu124，FP16，SDPA，单卡 eager。每种条件各
 
 两组都观测到数值变化，均未复现首个输出翻转。全词表最大差值来自某个词表位置，不能直接拿它和前两名的分差比较来证明翻转。探针只看最后一块的末行，无法判定最早产生偏差的算子或时间步。
 
-历史回放的实际组批、硬件、精度和注意力实现都可能影响对照。下一步应在原环境记录每一次分块、采样行、逻辑位置和物理槽位，先核对索引，再固定组批逐项替换实现。若使用支持 BF16 的 GPU 且已安装 FlashAttention，可显式传入 `--attention-impl flash --dtype bfloat16` 运行相同探针。
+## 逐块检查
+
+[1 条同批解码](../benchmarks/gtx1650ti/request52-chunks-1.json) 和 [7 条同批解码](../benchmarks/gtx1650ti/request52-chunks-7.json) 是另一次本机复测。现在在前向入口核对 8 块的实际输入、位置、累积序列长度、槽位、采样行和历史物理页。仅记录合成目标输入摘要及同批合成 Token。将待写的目标整页填入 NaN，写完检查全层 K/V 均为有限值，再比较每块末槽 K/V 和最后一个采样位置的两个候选得分。两组检查都通过，291 与 287 在 A、C 下分别为 10.9453125 和 10.9375。索引和写入检查只能排除这些具体样例中的特定错误。未恢复旧线上实际同批请求或历史物理页分配。
+
+历史记录给出的 RTX 4090、CUDA 12.4、torch 2.5.1+cu124、Triton 3.1.0、flash-attn 2.7.4.post1、transformers 4.57.1 由下列命令逐项核对。命令仅在已有的匹配环境中运行。使用 BF16 做受控对照，仍需记录实际精度和驱动差异。
+
+```bash
+python scripts/probe_legacy.py --model "$NANOVLLM_TEST_MODEL" --output-dir runs/legacy-check
+```
+
+换版本对照可用 `python probe_batch.py --model "$NANOVLLM_TEST_MODEL" --peers 7 --attention-impl flash --dtype bfloat16 --output runs/current.json`，与原版本分开保存。

@@ -69,6 +69,26 @@ class ReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "timing"):
             micro_table(report, splits=(1,))
 
+    def test_pair_and_external_control_are_required_when_declared(self):
+        group = online()
+        modes = (*MODES, "both-pair")
+        pair = group["both-pair"] = deepcopy(group["both"])
+        pair["settings"]["q_per_cta"] = 2
+        pair["decode_events"] = [{"q_per_cta": 2, "splits": 1}]
+        self.assertIn("both-pair", online_table([group], modes))
+        pair["decode_events"][0]["q_per_cta"] = 1
+        with self.assertRaisesRegex(ValueError, "query grouping"):
+            online_table([group], modes)
+        rows = [dict(batch=1, context_min=1, context_max=1, mode=m, splits=1, q_per_cta=h,
+                     rounds_us={k: [1] for k in STAGES}, median_us={k: 1 for k in STAGES},
+                     max_abs_error={"v": 0}) for m in (*MODES, "flashinfer")
+                for h in ((1, 2) if m in ("cuda", "both") else (1,))]
+        data = dict(settings=dict(rounds=1, modes=[*MODES, "flashinfer"], q_per_cta=[1, 2]), results=rows)
+        self.assertIn("cuda-pair", micro_table(data, splits=(1,)))
+        rows.pop()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            micro_table(data, splits=(1,))
+
     def test_upload_archive_excludes_tensors_and_subdirectories(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -2,6 +2,8 @@
 
 目标是回答三个问题。Triton 融合能否降低前处理耗时？CUDA 分页注意力和 FlashAttention 2 相比适合哪些形状？单层收益能否反映在引擎输出吞吐和逐 token 延迟上？
 
+[本机流程验收](../benchmarks/gtx1650ti/quick-pairs.json) 通过 `python scripts/run_decode.py quick --reference --model "$NANOVLLM_TEST_MODEL"` 执行。SM75 使用 FP16 和 SDPA，47 项中 46 项通过、1 项 BF16 跳过。72 个合成配置、18 个权重回放配置和 5 组短请求通过。安装了 FlashAttention 并不表示执行了它。原始日志和快照留在本机。
+
 ## 1. 开机前先选环境
 
 - 推荐按量使用 **1 张 RTX 4090 24 GB**，Linux x86_64，优先选 PyTorch 2.5.1、Python 3.12、CUDA 12.4 的镜像。镜像需能使用 GPU、Triton、NVRTC 和 C/C++ 编译工具。当前实验单卡 eager 运行，不需要多卡。
@@ -48,10 +50,10 @@ ls scripts/autodl.sh nanovllm/kernels/paged_decode.cu
 bash scripts/autodl.sh quick
 ```
 
-1. 创建 `.venv-autodl`，继承镜像中的 PyTorch 与 Triton。先在不依赖模型或 FlashAttention 的前提下跑自写算子，2 个 batch × 2 种长度 × 4 个分片数。屏幕显示 `SMOKE OK` 表示 16 组通过。若只想做这一步，可改用 `bash scripts/autodl.sh smoke`。
+1. 创建 `.venv-autodl`，继承镜像中的 PyTorch 与 Triton。先在不依赖模型或 FlashAttention 的前提下跑自写算子，2 个 batch × 2 种长度 × 4 个分片数 × 2 种每块头数。屏幕显示 `SMOKE OK` 表示 32 组通过。若只想做这一步，可改用 `bash scripts/autodl.sh smoke`。
 2. 安装 Python 依赖，先尝试实际调用已有的 FlashAttention。若不可用，根据 PyTorch、CUDA、Python 和 C++ ABI 选取 [FlashAttention 2.8.3 官方 wheel](https://github.com/Dao-AILab/flash-attention/releases/tag/v2.8.3)。自动匹配范围为 CUDA 12、Python 3.10-3.12、PyTorch 2.5-2.8、Linux x86_64。下载后先验证 SHA256，再安装。不会现场编译 FlashAttention，也不会替换镜像的 PyTorch。
 3. 从 ModelScope 或 Hugging Face 下载 [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) 到 `models/Qwen3-0.6B` 并核对四个文件。需要原版 safetensors 权重，不能用 GGUF、量化版或其他参数规模。
-4. 运行单元与真实模型集成测试，要求云端 BF16 测试全部通过且无跳过。随后执行 40 个单层配置、10 个真实权重回放配置和四组短请求回放。每个引擎进程独占本机 2333 端口，不要并发运行。
+4. 运行单元与真实模型集成测试，要求云端 BF16 测试全部通过且无跳过。随后执行 72 个单层配置、18 个真实权重回放配置和五组短请求回放。每个引擎进程独占本机 2333 端口，不要并发运行。
 5. 看到 `DONE` 和结尾为 `-ok.zip` 的文件名后，先检查 `REPORT.md`。快速实验的计时轮次很少，仅检查环境和流程。首次 JIT 编译可能较慢，可以另开终端用 `nvidia-smi` 和下文的日志命令看进度。
 
 若镜像已有权重，只需在运行前指定其目录。脚本不会往手动指定的目录下载或覆盖文件。
@@ -74,12 +76,12 @@ bash scripts/autodl.sh full
 
 | 阶段 | 固定项 | 变化项与数据量 |
 |---|---|---|
-| 单层合成输入 | Q 头 16、KV 头 8、头维 128、每页 256 | 批量 1、4、16、32，长度 256、1024、2048、4096，16 种形状 × 10 个配置 |
-| 单层真实权重 | 零基层索引 3、批量 2、256 个合成输入 token 后的首个纯解码步 | 每种路径按同一份投影与 KV 历史回放，合计 10 个配置 |
-| 混合在线负载 | 20 请求/秒，64 条，短输入 64、长输入 2048，每 4 条有 1 条长请求，输出 64 | 固定调度 C，四种后端，每种 3 次独立进程 |
-| 长生成负载 | 20 请求/秒，16 条，输入 64，输出 512 | 同样比较四种后端，每种 3 次独立进程 |
+| 单层合成输入 | Q 头 16、KV 头 8、头维 128、每页 256 | 批量 1、4、16、32，长度 256、1024、2048、4096，16 种形状 × 18 个配置 |
+| 单层真实权重 | 零基层索引 3、批量 2、256 个合成输入 token 后的首个纯解码步 | 每种路径按同一份投影与 KV 历史回放，合计 18 个配置 |
+| 混合在线负载 | 20 请求/秒，64 条，短输入 64、长输入 2048，每 4 条有 1 条长请求，输出 64 | 固定调度 C，四种后端加 both-pair，每种 3 次独立进程 |
+| 长生成负载 | 20 请求/秒，16 条，输入 64，输出 512 | 同样比较四种后端加 both-pair，每种 3 次独立进程 |
 
-单层每种配置预热 50 次，每轮 200 次，运行 5 轮。轮内随机调整方法顺序。测前处理、注意力和两者合计时分别打 CUDA Event，不能把前两列直接相加代替第三列。引擎以单卡 BF16、eager、贪心、128 个 KV 页、1024 token 预算、最多 32 条序列运行。SLO 分别为 TTFT 1000 ms 和 TPOT 80 ms。24 个在线进程轮换顺序，统一使用 1 分片，避免选出每个形状的最优点后再当作固定配置的增益。
+单层每种配置预热 50 次，每轮 200 次，运行 5 轮。轮内随机调整方法顺序。测前处理、注意力和两者合计时分别打 CUDA Event，不能把前两列直接相加代替第三列。引擎以单卡 BF16、eager、贪心、128 个 KV 页、1024 token 预算、最多 32 条序列运行。SLO 分别为 TTFT 1000 ms 和 TPOT 80 ms。30 个在线进程轮换顺序，统一使用 1 分片，避免选出每个形状的最优点后再当作固定配置的增益。
 
 ## 4. 怎么读报告
 
@@ -89,11 +91,22 @@ bash scripts/autodl.sh full
 | cuda | 与基线相同 | 自写 CUDA |
 | triton | 新增 Triton 融合 | FlashAttention 2 |
 | both | 新增 Triton 融合 | 自写 CUDA |
+| cuda-pair | 与基线相同 | 双 Q 头 CUDA，仅单层 |
+| both-pair | 新增 Triton 融合 | 双 Q 头 CUDA |
+| flashinfer | 新增 Triton 融合 | 可选，复用同一批的计划，仅单层 |
 
 - **先检查有效性。** 每个负载内部的 trace SHA256、硬件、版本、模型精度和固定参数要一致。不得有未完成请求、未命中预期后端或意外回退。相同 trace 保证输入与到达计划一致，实际组批会受运行速度影响。若贪心序列有分歧，先定位首个分歧，不能据此宣称所有生成等价。
 - **看单层。** 用 triton 对 baseline 看前处理一列。用 cuda 对 baseline 看注意力一列。用 both 对 baseline 看合计。固定后端和形状再比较 1、2、4、8 分片，包含归并成本。合计比值小于 1 表示耗时更低。
 - **看引擎。** 先看新算子覆盖了多少纯解码步和全部步骤，再看纯解码步 p50、ITL p95、短请求 TTFT p95 和输出 tok/s。TTFT 从计划到达开始，包含排队。引擎步含调度和采样。负载未饱和时，输出吞吐可能主要受请求到达速度限制。
 - **明确分母。** 耗时降幅 = 1 - 新耗时 / 基线耗时。吞吐增幅 = 新吞吐 / 基线吞吐 - 1。旧的混合调度结果、[GTX 1650 Ti 单层结果](../benchmarks/gtx1650ti/)和本次 4090 对照应分别报告。
+
+### 额外对照与停止条件
+
+- 上述数量对应默认套件。先检查 `tests.log`、`resources.json`、`grid.json` 的配置和误差。每个在线进程固定一片，检查逐步头数和贪心序列。若有偏差，停止做性能归因，保留报告定位首个差异。正式套件在计时结束后单独执行 [第 52 条探针](request52.md)。它记录当前软件版本。
+- 需要 FlashInfer 时，先在独立兼容环境中核对 [v0.5.3 的依赖](https://github.com/flashinfer-ai/flashinfer/blob/v0.5.3/requirements.txt) 与 CUDA 编译环境。仅在 `.venv-autodl/bin/python` 已可导入 `flashinfer-python==0.5.3` 且镜像 torch 未被替换时，使用 `NANOVLLM_FLASHINFER=1 bash scripts/autodl.sh quick`。通过后再以相同开关运行 full。每形状增加一个配置。脚本不会自动安装 FlashInfer。若环境不兼容，保留失败日志，单独标注缺项。
+- FlashInfer 使用 NHD、int32 页索引、自动后端、`use_tensor_cores=False`。与 triton、both、both-pair 共用输入、投影后前处理、页布局和 FP32 参考。FA2 使用默认分片启发式，FlashInfer 按计划运行，只有自写实现手动设置分片。计时只包含热路径，排除页表转 CSR、plan、JIT 和正确性检查。不能推断动态批次重规划的总成本。
+- 可选运行 `bash scripts/nsight_gqa.sh systems` 和 `bash scripts/nsight_gqa.sh compute`。固定批量 16、长度 4096、8 片，另存到独立目录，禁止混入性能汇总。前者看 CUDA 启动与空隙，后者看两个主内核的 DRAM、L2 与活跃 warp 指标。先查工具版本、驱动和计数器权限。缺失指标或无权限时记录缺项并结束该项，不改驱动设置。归并独立微测见 `resources.json`。
+- 历史第 52 条记录使用 FlashAttention 2.7.4.post1 与 Transformers 4.57.1。若已有匹配环境，先按 [诊断文档](request52.md) 运行，避免准备脚本改变版本。当前 quick/full 使用的版本不能自动视为原环境。
 
 ## 5. 下载与关机
 
@@ -103,7 +116,7 @@ ls -lht decode-results-*.zip
 ls -lt runs/
 ```
 
-回到 JupyterLab 文件栏，打开 `autodl-tmp/qwen3-lab`，刷新，右键刚生成的 `decode-results-full-…-ok.zip`，选择 [Download](https://www.autodl.com/docs/down/)。在本地解压，确认有 `REPORT.md`、`environment.json`、`tests.log`、`grid.json`、`layer3.json` 和 24 份在线 JSON。压缩包排除了模型和激活快照。日志可能带有本地路径，公开前请检查。确认结果已落地后，回到 AutoDL 控制台关机并检查状态。实例释放可能清空数据，先下载备份。
+回到 JupyterLab 文件栏，打开 `autodl-tmp/qwen3-lab`，刷新，右键刚生成的 `decode-results-full-…-ok.zip`，选择 [Download](https://www.autodl.com/docs/down/)。在本地解压，确认有 `REPORT.md`、`environment.json`、`tests.log`、`grid.json`、`layer3.json` 和 30 份在线 JSON、`resources.json` 和两份 `probe-*.json`。压缩包排除了模型和激活快照。日志可能带有本地路径，公开前请检查。确认结果已落地后，回到 AutoDL 控制台关机并检查状态。实例释放可能清空数据，先下载备份。
 
 ## 故障处理
 
@@ -114,7 +127,7 @@ ls -lt runs/
 | wheel 下载失败或 undefined symbol | 看 `runs/prepare.log`。确认 PyTorch 小版本、Python 标签、CUDA 大版本和 ABI 匹配。将匹配官方 wheel 放到 `wheels/`，重新运行。禁止用改文件名的方法伪装兼容。 |
 | 网络受限或校验失败 | 查看文件名和路径。可在本机下载官方四个文件再上传到默认模型目录。遇到已存在但哈希不符的文件，先另存备份，再用正确文件重试。 |
 | 测试断言不通过 | 停在正确性阶段。保留 `tests.log` 与 `environment.json`。不要调大误差容限、跳过测试或把 SDPA 数据标为 FlashAttention。 |
-| 进程退出或显存不足 | 查看同卡其他任务、最后一个日志及 `-incomplete.zip`。若调整预算，请对四组一起重跑，单独标记新实验。 |
+| 进程退出或显存不足 | 查看同卡其他任务、最后一个日志及 `-incomplete.zip`。若调整预算，请对五组一起重跑，单独标记新实验。 |
 | 2333 端口冲突 | 确认上一个引擎已经结束。不要终止不属于自己的任务。 |
 | 只有 smoke 或准备依赖失败 | 此时还没创建完整报告，先保存 `runs/smoke.log`、`runs/prepare.log` 中已存在的文件。 |
 

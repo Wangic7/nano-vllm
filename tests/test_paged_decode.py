@@ -13,6 +13,20 @@ if torch is not None:
 
 @unittest.skipIf(torch is None, "Requires PyTorch")
 class ReferenceTests(unittest.TestCase):
+    def test_flashinfer_page_metadata(self):
+        # import only when CUDA PyTorch + Triton are installed
+        if not torch.cuda.is_available():
+            self.skipTest("benchmark imports Triton")
+        from bench_decode import flashinfer_pages
+        lengths = torch.tensor([1, 255, 256, 257, 513], dtype=torch.int32)
+        pages = torch.tensor([[9, -1, -1], [7, -1, -1], [8, -1, -1],
+                              [3, 1, -1], [2, 4, 0]], dtype=torch.int32)
+        ptr, ids, tail = flashinfer_pages(lengths, pages)
+        self.assertTrue(all(t.dtype == torch.int32 for t in (ptr, ids, tail)))
+        self.assertEqual(ptr.tolist(), [0, 1, 2, 3, 5, 8])
+        self.assertEqual(ids.tolist(), [9, 7, 8, 3, 1, 2, 4, 0])
+        self.assertEqual(tail.tolist(), [1, 255, 256, 1, 1])
+
     def test_head_groups_and_noncontiguous_pages(self):
         # Uniform attention. Physical slots 2, 3, 0 are the logical sequence.
         values = torch.tensor([[[[1.], [4.]], [[999.], [999.]]],
