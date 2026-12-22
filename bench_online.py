@@ -147,6 +147,7 @@ def main():
     parser.add_argument("--backend", choices=BACKENDS, default="baseline",
                         help="Pure decode only. Independent of --mode (the scheduler).")
     parser.add_argument("--splits", type=int, choices=SPLITS, default=1)
+    parser.add_argument("--split-policy", help="Optional offline calibration JSON. --splits is the fallback.")
     parser.add_argument("--decode-max-batch", type=int, default=0)
     parser.add_argument("--decode-min-context", type=int, default=0)
     parser.add_argument("--attention-impl", choices=("flash", "sdpa"), default="flash",
@@ -187,6 +188,7 @@ def main():
     engine = LLM(
         args.model, enforce_eager=True, greedy=True, tensor_parallel_size=1, max_model_len=4096,
         decode_backend=args.backend, decode_splits=args.splits,
+        split_policy_path=args.split_policy,
         decode_max_batch=args.decode_max_batch, decode_min_context=args.decode_min_context,
         inference_dtype=args.dtype, attention_impl=args.attention_impl,
         scheduling_policy=POLICIES[args.mode], max_num_batched_tokens=args.batch_tokens,

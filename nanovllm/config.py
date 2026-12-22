@@ -26,6 +26,7 @@ class Config:
     inference_dtype: str = "auto"
     decode_backend: str = "baseline"
     decode_splits: int = 1
+    split_policy_path: str | None = None
     decode_max_batch: int = 0
     decode_min_context: int = 0
 

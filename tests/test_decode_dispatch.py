@@ -6,6 +6,7 @@ import unittest
 
 from bench_online import make_trace, replay, summarize_decode
 from nanovllm.kernels.dispatch import BACKENDS, DecodePlan, select_decode, validate_options
+from nanovllm.kernels.split_policy import SplitPolicy
 
 
 def config(**kwargs):
@@ -16,6 +17,15 @@ def config(**kwargs):
 
 
 class DispatchTests(unittest.TestCase):
+    def test_policy_only_runs_for_eligible_shapes(self):
+        policy = SplitPolicy({(2, 4096): 8})
+        cfg = config(decode_splits=2, decode_min_context=128)
+        self.assertEqual(select_decode(cfg, [4096, 4096], policy), DecodePlan("both", 8))
+        self.assertEqual(select_decode(cfg, [4096, 512], policy), DecodePlan("both", 2))
+        self.assertEqual(select_decode(cfg, [4096, 127], policy).fallback, "context")
+        with self.assertRaises(ValueError):
+            validate_options(config(decode_backend="triton", split_policy_path="policy.json"))
+
     def test_backends_and_splits(self):
         for backend in BACKENDS:
             cfg = config(decode_backend=backend)

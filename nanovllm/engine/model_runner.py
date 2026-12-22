@@ -5,7 +5,7 @@ from multiprocessing.synchronize import Event
 from multiprocessing.shared_memory import SharedMemory
 
 from nanovllm.config import Config
-from nanovllm.kernels.dispatch import DecodePlan, select_decode
+from nanovllm.kernels.dispatch import DecodePlan, load_policy, select_decode
 from nanovllm.engine.sequence import Sequence
 from nanovllm.engine.varlen import build_varlen_inputs
 from nanovllm.models.qwen3 import Qwen3ForCausalLM
@@ -29,6 +29,8 @@ class ModelRunner:
         self.world_size = config.tensor_parallel_size
         self.rank = rank
         self.event = event
+        self.split_policy = (load_policy(config, torch.cuda.get_device_name(rank))
+                             if config.split_policy_path else None)
 
         dist.init_process_group("nccl", "tcp://localhost:2333", world_size=self.world_size, rank=rank)
         torch.cuda.set_device(rank)
@@ -167,7 +169,7 @@ class ModelRunner:
         input_ids = _to_cuda(input_ids, torch.int64)
         positions = _to_cuda(positions, torch.int64)
         slot_mapping = _to_cuda(slot_mapping, torch.int32)
-        self.last_decode = select_decode(self.config, context_lens)
+        self.last_decode = select_decode(self.config, context_lens, self.split_policy)
         context_lens = _to_cuda(context_lens, torch.int32)
         block_tables = self.prepare_block_tables(seqs)
         set_context(False, slot_mapping=slot_mapping, context_lens=context_lens,

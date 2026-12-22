@@ -8,6 +8,12 @@
 
 # Qwen3 paged decode in nano-vLLM
 
+| Experiment | Evidence and limits |
+| --- | --- |
+| [Offline Split-KV selection](docs/split_policy.md) | Choose splits for exact, uniform decode shapes. Five of sixteen measured shapes selected more than one split. End-to-end impact remains unmeasured. |
+| [Mixed scheduler audit](docs/scheduler-audit.md) | Nine synthetic replay logs. Higher throughput accompanied by output differences. [Request 52 probe](docs/request52.md) compares the actual logits under controlled batching. |
+| [Streaming service benchmark](serving_lab/README.md) | A local OpenAI-compatible client with multi-turn histories, latency and goodput checks. Loopback tested. GPU service evaluation pending. |
+
 [AutoDL 单卡实验指南](docs/AutoDL.md)　[GTX 1650 Ti 实测与原始数据](benchmarks/gtx1650ti/)　[CUDA 源码](nanovllm/kernels/paged_decode.cu)　[Triton 源码](nanovllm/kernels/fused_qkv.py)
 
 On the same fused Triton + CUDA path, comparing eight KV splits to one at batch 16,
