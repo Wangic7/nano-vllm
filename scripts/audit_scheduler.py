@@ -9,6 +9,7 @@ import random
 from statistics import median
 import sys
 import tarfile
+from zipfile import BadZipFile, ZipFile, is_zipfile
 
 
 FILES = {(i, mode): f"round-{i}-{mode}.json" for i in (1, 2, 3) for mode in "ABC"}
@@ -31,6 +32,13 @@ def load_reports(source):
         for path in source.rglob("round-*.json"):
             if path.name in FILES.values() and path.is_file() and not path.is_symlink():
                 add(path.name, path.read_bytes())
+    elif is_zipfile(source):
+        with ZipFile(source) as archive:
+            for entry in archive.infolist():
+                name = Path(entry.filename).name
+                if name in FILES.values() and not entry.is_dir():
+                    require(entry.file_size <= 16 * 1024 ** 2, "oversized scheduler report")
+                    add(name, archive.read(entry))
     else:
         with tarfile.open(source, "r:*") as archive:
             for entry in archive:
@@ -208,7 +216,7 @@ def main():
             args.output.write_text(report, encoding="utf-8")
         else:
             sys.stdout.buffer.write(report.encode("utf-8"))
-    except (OSError, tarfile.TarError, EOFError, UnicodeError, json.JSONDecodeError):
+    except (OSError, tarfile.TarError, BadZipFile, EOFError, UnicodeError, json.JSONDecodeError):
         parser.error("cannot read input or write report")
     except (KeyError, TypeError, IndexError, OverflowError):
         parser.error("invalid benchmark schema")

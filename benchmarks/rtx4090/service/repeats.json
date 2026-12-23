@@ -1,0 +1,696 @@
+{
+  "turns": [
+    {
+      "turn": 1,
+      "matched": 12,
+      "compared": 24,
+      "changed_in_all_pairs": [],
+      "stable_separation": [],
+      "repeated_off": 2,
+      "repeated_on": 6,
+      "input_lengths": [
+        888
+      ],
+      "estimated_cached_tokens": [
+        0
+      ],
+      "estimated_suffix_lengths": [
+        888
+      ]
+    },
+    {
+      "turn": 2,
+      "matched": 6,
+      "compared": 24,
+      "changed_in_all_pairs": [
+        1,
+        2,
+        3,
+        4,
+        7,
+        8
+      ],
+      "stable_separation": [
+        4,
+        7
+      ],
+      "repeated_off": 7,
+      "repeated_on": 4,
+      "input_lengths": [
+        916
+      ],
+      "estimated_cached_tokens": [
+        880
+      ],
+      "estimated_suffix_lengths": [
+        36
+      ]
+    },
+    {
+      "turn": 3,
+      "matched": 21,
+      "compared": 24,
+      "changed_in_all_pairs": [],
+      "stable_separation": [],
+      "repeated_off": 6,
+      "repeated_on": 7,
+      "input_lengths": [
+        944
+      ],
+      "estimated_cached_tokens": [
+        912
+      ],
+      "estimated_suffix_lengths": [
+        32
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "turn": 1,
+      "session": 1,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "single": [
+        1,
+        1
+      ],
+      "mismatched": 1,
+      "repeatable_off": false,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 1,
+      "session": 2,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 1,
+      "session": 3,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "single": [
+        1,
+        1
+      ],
+      "mismatched": 2,
+      "repeatable_off": false,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 1,
+      "session": 4,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "single": [
+        1,
+        1
+      ],
+      "mismatched": 2,
+      "repeatable_off": false,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 1,
+      "session": 5,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 1,
+      "repeatable_off": false,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 1,
+      "session": 6,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "single": [
+        1,
+        1
+      ],
+      "mismatched": 3,
+      "repeatable_off": false,
+      "repeatable_on": false,
+      "disjoint": false
+    },
+    {
+      "turn": 1,
+      "session": 7,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "single": [
+        1,
+        1
+      ],
+      "mismatched": 3,
+      "repeatable_off": false,
+      "repeatable_on": false,
+      "disjoint": false
+    },
+    {
+      "turn": 1,
+      "session": 8,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 2,
+      "session": 1,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "single": [
+        2,
+        1
+      ],
+      "mismatched": 3,
+      "repeatable_off": false,
+      "repeatable_on": false,
+      "disjoint": false
+    },
+    {
+      "turn": 2,
+      "session": 2,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "single": [
+        0,
+        1
+      ],
+      "mismatched": 3,
+      "repeatable_off": true,
+      "repeatable_on": false,
+      "disjoint": true
+    },
+    {
+      "turn": 2,
+      "session": 3,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "single": [
+        0,
+        1
+      ],
+      "mismatched": 3,
+      "repeatable_off": true,
+      "repeatable_on": false,
+      "disjoint": true
+    },
+    {
+      "turn": 2,
+      "session": 4,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "single": [
+        0,
+        1
+      ],
+      "mismatched": 3,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": true
+    },
+    {
+      "turn": 2,
+      "session": 5,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 2,
+      "session": 6,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 2,
+      "session": 7,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "single": [
+        0,
+        1
+      ],
+      "mismatched": 3,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": true
+    },
+    {
+      "turn": 2,
+      "session": 8,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "single": [
+        0,
+        1
+      ],
+      "mismatched": 3,
+      "repeatable_off": true,
+      "repeatable_on": false,
+      "disjoint": true
+    },
+    {
+      "turn": 3,
+      "session": 1,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 3,
+      "session": 2,
+      "pairs": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 2,
+      "repeatable_off": false,
+      "repeatable_on": false,
+      "disjoint": false
+    },
+    {
+      "turn": 3,
+      "session": 3,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 1,
+      "repeatable_off": false,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 3,
+      "session": 4,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 3,
+      "session": 5,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 3,
+      "session": 6,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 3,
+      "session": 7,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    },
+    {
+      "turn": 3,
+      "session": 8,
+      "pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "single": [
+        0,
+        0
+      ],
+      "mismatched": 0,
+      "repeatable_off": true,
+      "repeatable_on": true,
+      "disjoint": false
+    }
+  ],
+  "source_sha256": "65c3577d70a6b6f533b248fb912a5b88aa23d08c7f7311412073694577b27891",
+  "assumed_page_size": 16
+}

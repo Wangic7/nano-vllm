@@ -1,0 +1,716 @@
+{
+  "target": 52,
+  "trace_sha256": "9acb22959bf30b3ea1760cb4180288eaece33f084130e734c74cf5f0fcc40bdf",
+  "rounds": [
+    {
+      "round": 1,
+      "first_changes": [
+        [
+          1,
+          52
+        ],
+        [
+          2,
+          21
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          3,
+          26
+        ],
+        [
+          4,
+          37
+        ],
+        [
+          5,
+          25
+        ],
+        [
+          5,
+          40
+        ],
+        [
+          6,
+          30
+        ],
+        [
+          6,
+          42
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          12,
+          14
+        ],
+        [
+          19,
+          2
+        ],
+        [
+          20,
+          59
+        ],
+        [
+          24,
+          34
+        ],
+        [
+          36,
+          39
+        ]
+      ],
+      "first_tokens": [
+        291,
+        287
+      ],
+      "sampled_together": {
+        "A": {
+          "total": 4,
+          "first": [
+            52,
+            53,
+            54,
+            55
+          ]
+        },
+        "B": {
+          "total": 4,
+          "first": [
+            52,
+            53,
+            54,
+            55
+          ]
+        },
+        "C": {
+          "total": 27,
+          "first": [
+            52,
+            53,
+            54
+          ]
+        }
+      },
+      "scheduler": {
+        "steps": 236,
+        "verified_outputs": 4096,
+        "chunks": [
+          {
+            "step": 135,
+            "offset": 0,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 136,
+            "offset": 256,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 137,
+            "offset": 512,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 138,
+            "offset": 768,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 139,
+            "offset": 1024,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 140,
+            "offset": 1280,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 141,
+            "offset": 1536,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 142,
+            "offset": 1792,
+            "count": 256,
+            "decodes": 24,
+            "rows": 408,
+            "prefill_ids": [
+              52,
+              53,
+              54
+            ],
+            "output_rows": 27,
+            "sampling_row": 24
+          }
+        ]
+      },
+      "metrics": {
+        "A": {
+          "output_tps": 792.4237535700763,
+          "goodput": 9.673141523072221,
+          "slo_met": 50,
+          "short_ttft": 1083.5313612222672,
+          "long_ttft": 1156.065759062767,
+          "itl": 21.457619965076447,
+          "stall": 2186.2555518746376,
+          "match": 64
+        },
+        "B": {
+          "output_tps": 346.0701478930481,
+          "goodput": 0.5914284754031583,
+          "slo_met": 7,
+          "short_ttft": 6967.343426793813,
+          "long_ttft": 7364.020321518183,
+          "itl": 35.415083169937134,
+          "stall": 38.52204233407974,
+          "match": 52
+        },
+        "C": {
+          "output_tps": 944.3573865014713,
+          "goodput": 14.755584164085489,
+          "slo_met": 64,
+          "short_ttft": 120.48769533634191,
+          "long_ttft": 174.4069211184978,
+          "itl": 20.207696408033367,
+          "stall": 22.625267505645752,
+          "match": 49
+        }
+      }
+    },
+    {
+      "round": 2,
+      "first_changes": [
+        [
+          1,
+          52
+        ],
+        [
+          2,
+          21
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          3,
+          26
+        ],
+        [
+          3,
+          59
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          37
+        ],
+        [
+          5,
+          35
+        ],
+        [
+          5,
+          40
+        ],
+        [
+          5,
+          41
+        ],
+        [
+          6,
+          30
+        ],
+        [
+          6,
+          42
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          15,
+          51
+        ],
+        [
+          19,
+          2
+        ],
+        [
+          26,
+          3
+        ],
+        [
+          36,
+          39
+        ]
+      ],
+      "first_tokens": [
+        291,
+        287
+      ],
+      "sampled_together": {
+        "A": {
+          "total": 4,
+          "first": [
+            52,
+            53,
+            54,
+            55
+          ]
+        },
+        "B": {
+          "total": 4,
+          "first": [
+            52,
+            53,
+            54,
+            55
+          ]
+        },
+        "C": {
+          "total": 27,
+          "first": [
+            52,
+            53,
+            54
+          ]
+        }
+      },
+      "scheduler": {
+        "steps": 229,
+        "verified_outputs": 4096,
+        "chunks": [
+          {
+            "step": 129,
+            "offset": 0,
+            "count": 256,
+            "decodes": 28,
+            "rows": 284,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 28,
+            "sampling_row": null
+          },
+          {
+            "step": 130,
+            "offset": 256,
+            "count": 256,
+            "decodes": 25,
+            "rows": 281,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 25,
+            "sampling_row": null
+          },
+          {
+            "step": 131,
+            "offset": 512,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 132,
+            "offset": 768,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 133,
+            "offset": 1024,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 134,
+            "offset": 1280,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 135,
+            "offset": 1536,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 136,
+            "offset": 1792,
+            "count": 256,
+            "decodes": 24,
+            "rows": 408,
+            "prefill_ids": [
+              52,
+              53,
+              54
+            ],
+            "output_rows": 27,
+            "sampling_row": 24
+          }
+        ]
+      },
+      "metrics": {
+        "A": {
+          "output_tps": 800.7051238253238,
+          "goodput": 10.556171066056514,
+          "slo_met": 54,
+          "short_ttft": 1036.4522942900658,
+          "long_ttft": 1106.5434001386166,
+          "itl": 17.50926673412323,
+          "stall": 2151.63491666317,
+          "match": 64
+        },
+        "B": {
+          "output_tps": 351.61098074769524,
+          "goodput": 0.6867401967728423,
+          "slo_met": 8,
+          "short_ttft": 6814.59260649979,
+          "long_ttft": 7205.712601542473,
+          "itl": 34.831325709819794,
+          "stall": 38.855500519275665,
+          "match": 51
+        },
+        "C": {
+          "output_tps": 937.2730884579745,
+          "goodput": 14.644892007155851,
+          "slo_met": 64,
+          "short_ttft": 121.91223487257959,
+          "long_ttft": 173.11601638793945,
+          "itl": 20.76701819896698,
+          "stall": 25.48115700483322,
+          "match": 47
+        }
+      }
+    },
+    {
+      "round": 3,
+      "first_changes": [
+        [
+          1,
+          52
+        ],
+        [
+          2,
+          21
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          3,
+          26
+        ],
+        [
+          4,
+          37
+        ],
+        [
+          5,
+          25
+        ],
+        [
+          5,
+          35
+        ],
+        [
+          5,
+          41
+        ],
+        [
+          6,
+          30
+        ],
+        [
+          6,
+          42
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          12,
+          14
+        ],
+        [
+          20,
+          59
+        ],
+        [
+          36,
+          39
+        ],
+        [
+          40,
+          2
+        ]
+      ],
+      "first_tokens": [
+        291,
+        287
+      ],
+      "sampled_together": {
+        "A": {
+          "total": 4,
+          "first": [
+            52,
+            53,
+            54,
+            55
+          ]
+        },
+        "B": {
+          "total": 4,
+          "first": [
+            52,
+            53,
+            54,
+            55
+          ]
+        },
+        "C": {
+          "total": 28,
+          "first": [
+            52,
+            53,
+            54,
+            55
+          ]
+        }
+      },
+      "scheduler": {
+        "steps": 235,
+        "verified_outputs": 4096,
+        "chunks": [
+          {
+            "step": 134,
+            "offset": 0,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 135,
+            "offset": 256,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 136,
+            "offset": 512,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 137,
+            "offset": 768,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 138,
+            "offset": 1024,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 139,
+            "offset": 1280,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 140,
+            "offset": 1536,
+            "count": 256,
+            "decodes": 24,
+            "rows": 280,
+            "prefill_ids": [
+              52
+            ],
+            "output_rows": 24,
+            "sampling_row": null
+          },
+          {
+            "step": 141,
+            "offset": 1792,
+            "count": 256,
+            "decodes": 24,
+            "rows": 472,
+            "prefill_ids": [
+              52,
+              53,
+              54,
+              55
+            ],
+            "output_rows": 28,
+            "sampling_row": 24
+          }
+        ]
+      },
+      "metrics": {
+        "A": {
+          "output_tps": 797.4498276608389,
+          "goodput": 10.513254563888012,
+          "slo_met": 54,
+          "short_ttft": 1069.2970925569534,
+          "long_ttft": 1141.1760047078133,
+          "itl": 19.4053053855896,
+          "stall": 2178.2710254192352,
+          "match": 64
+        },
+        "B": {
+          "output_tps": 345.02996469799314,
+          "goodput": 0.5896508185756718,
+          "slo_met": 7,
+          "short_ttft": 6988.380241692065,
+          "long_ttft": 7391.951518133283,
+          "itl": 35.42885184288025,
+          "stall": 44.611282646656036,
+          "match": 51
+        },
+        "C": {
+          "output_tps": 947.6519804824886,
+          "goodput": 14.807062195038885,
+          "slo_met": 64,
+          "short_ttft": 122.39737607538694,
+          "long_ttft": 173.06402996182436,
+          "itl": 19.998550415039062,
+          "stall": 24.120651185512543,
+          "match": 49
+        }
+      }
+    }
+  ],
+  "source_sha256": "fbd2ef6a6844e6b275b5d498fe0711eb1cec16bb930c08b68a5f9891c38a05ff"
+}

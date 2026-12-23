@@ -4,6 +4,7 @@ from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
+from zipfile import ZipFile
 
 from scripts.audit_scheduler import FILES, audit, trace_metadata
 
@@ -40,6 +41,23 @@ def write_reports(folder, reports):
 
 
 class TestSchedulerAudit(unittest.TestCase):
+    def test_trial_zip_support_without_unpacking(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            reports = fixture()
+            write_reports(root, reports)
+            packed = root / "trials.zip"
+            with ZipFile(packed, "w") as z:
+                for key, name in FILES.items():
+                    z.writestr(name, json.dumps(reports[key]))
+                z.writestr("service/trial-0-0.json", "irrelevant")
+            self.assertEqual(audit(root), audit(packed))
+            self.assertFalse((root / "service").exists())
+            with ZipFile(packed, "a") as z:
+                z.writestr("copy/round-1-A.json", "{}")
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                audit(packed)
+
     def test_archive_and_directory_match_without_extracting(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

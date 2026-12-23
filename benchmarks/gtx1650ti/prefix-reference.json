@@ -1,0 +1,328 @@
+{
+  "source_sha256": "65c3577d70a6b6f533b248fb912a5b88aa23d08c7f7311412073694577b27891",
+  "device": "NVIDIA GeForce GTX 1650 Ti",
+  "versions": {
+    "torch": "2.5.1",
+    "triton": "3.1.0",
+    "transformers": "4.57.6"
+  },
+  "dtype": "float16",
+  "attention": "sdpa",
+  "page": 16,
+  "prefill_chunks": {
+    "cold": [
+      916
+    ],
+    "split": [
+      880,
+      36
+    ],
+    "aligned": [
+      36
+    ],
+    "previous": [
+      36
+    ]
+  },
+  "forced_source": "single/off, turn 2, 64 positions",
+  "cases": [
+    {
+      "session": 1,
+      "cold_split": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "split_aligned": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "aligned_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "cold_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "at_service_divergence": {
+        "position": 47,
+        "candidates": [
+          348,
+          429
+        ],
+        "local_greedy": {
+          "cold": 429,
+          "split": 429,
+          "aligned": 429,
+          "previous": 429
+        },
+        "local_gap": {
+          "cold": -0.015625,
+          "split": -0.015625,
+          "aligned": -0.015625,
+          "previous": -0.015625
+        }
+      }
+    },
+    {
+      "session": 2,
+      "cold_split": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "split_aligned": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "aligned_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "cold_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "at_service_divergence": {
+        "position": 14,
+        "candidates": [
+          16,
+          15
+        ],
+        "local_greedy": {
+          "cold": 16,
+          "split": 16,
+          "aligned": 16,
+          "previous": 16
+        },
+        "local_gap": {
+          "cold": 0.078125,
+          "split": 0.078125,
+          "aligned": 0.078125,
+          "previous": 0.078125
+        }
+      }
+    },
+    {
+      "session": 3,
+      "cold_split": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "split_aligned": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "aligned_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "cold_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "at_service_divergence": {
+        "position": 29,
+        "candidates": [
+          10868,
+          3363
+        ],
+        "local_greedy": {
+          "cold": 3363,
+          "split": 3363,
+          "aligned": 3363,
+          "previous": 3363
+        },
+        "local_gap": {
+          "cold": -0.015625,
+          "split": -0.015625,
+          "aligned": -0.015625,
+          "previous": -0.015625
+        }
+      }
+    },
+    {
+      "session": 4,
+      "cold_split": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "split_aligned": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "aligned_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "cold_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "at_service_divergence": {
+        "position": 51,
+        "candidates": [
+          13,
+          11
+        ],
+        "local_greedy": {
+          "cold": 13,
+          "split": 13,
+          "aligned": 13,
+          "previous": 13
+        },
+        "local_gap": {
+          "cold": 0.0625,
+          "split": 0.0625,
+          "aligned": 0.0625,
+          "previous": 0.0625
+        }
+      }
+    },
+    {
+      "session": 5,
+      "cold_split": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "split_aligned": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "aligned_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "cold_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      }
+    },
+    {
+      "session": 6,
+      "cold_split": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "split_aligned": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "aligned_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "cold_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      }
+    },
+    {
+      "session": 7,
+      "cold_split": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "split_aligned": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "aligned_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "cold_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "at_service_divergence": {
+        "position": 14,
+        "candidates": [
+          15,
+          16
+        ],
+        "local_greedy": {
+          "cold": 15,
+          "split": 15,
+          "aligned": 15,
+          "previous": 15
+        },
+        "local_gap": {
+          "cold": 0.0,
+          "split": 0.0,
+          "aligned": 0.0,
+          "previous": 0.0
+        }
+      }
+    },
+    {
+      "session": 8,
+      "cold_split": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "split_aligned": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "aligned_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "cold_previous": {
+        "changed_positions": [],
+        "max_abs": 0.0,
+        "exact_rows": 64
+      },
+      "at_service_divergence": {
+        "position": 14,
+        "candidates": [
+          15,
+          16
+        ],
+        "local_greedy": {
+          "cold": 16,
+          "split": 16,
+          "aligned": 16,
+          "previous": 16
+        },
+        "local_gap": {
+          "cold": -0.046875,
+          "split": -0.046875,
+          "aligned": -0.046875,
+          "previous": -0.046875
+        }
+      }
+    }
+  ]
+}

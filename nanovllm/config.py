@@ -41,7 +41,13 @@ class Config:
         if self.inference_dtype not in ("auto", "float16", "bfloat16"):
             raise ValueError("inference_dtype must be auto, float16 or bfloat16")
         assert os.path.isdir(self.model)
-        assert self.kvcache_block_size % 256 == 0
+        # Small pages let the dense reference isolate a 16-token prefix boundary.
+        # FlashAttention and the custom decode paths retain their original layout.
+        page = self.kvcache_block_size
+        if type(page) is not int or page <= 0 or (page % 256 and not (
+                page == 16 and self.attention_impl == "sdpa" and self.decode_backend == "baseline"
+                and self.tensor_parallel_size == 1)):
+            raise ValueError("Expected a positive multiple of 256, or 16 for single-GPU SDPA baseline")
         assert 1 <= self.tensor_parallel_size <= 8
         if self.scheduling_policy not in {"prefill_first", "decode_first", "mixed"}:
             raise ValueError(f"Unknown scheduling policy: {self.scheduling_policy}")
