@@ -1,0 +1,41 @@
+{
+  "source": "Selected fields transcribed from quick stdout and the six failure summaries in tests.log",
+  "revision": "abda7f38a26541f47fa2cca6a375d7f8ad765beb",
+  "command": "bash scripts/autodl.sh quick",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "torch": "2.5.1+cu124",
+  "cuda": "12.4",
+  "triton": "3.1.0",
+  "flash_attn": "2.8.3",
+  "transformers": "4.57.6",
+  "dtype": "bfloat16",
+  "smoke_cases_passed": 32,
+  "flash_bf16_probe": "passed",
+  "checkpoint_validation": "passed",
+  "tests_run": 47,
+  "failure_records": 6,
+  "result": "failed before performance grid",
+  "decode_mixed_decode": {
+    "comparison": "first failing logit tensor vs baseline, per subtest",
+    "atol": 0.08,
+    "rtol": 0.03,
+    "elements_per_tensor": 151936,
+    "failures": [
+      {"backend": "cuda", "q_per_cta": 1, "mismatches": 5, "max_abs": 0.107421875, "index": [0, 30648]},
+      {"backend": "triton", "q_per_cta": 1, "mismatches": 54, "max_abs": 0.1171875, "index": [0, 19604]},
+      {"backend": "both", "q_per_cta": 1, "mismatches": 21, "max_abs": 0.11328125, "index": [0, 13300]},
+      {"backend": "cuda", "q_per_cta": 2, "mismatches": 5, "max_abs": 0.107421875, "index": [0, 30648]},
+      {"backend": "both", "q_per_cta": 2, "mismatches": 21, "max_abs": 0.11328125, "index": [0, 13300]}
+    ]
+  },
+  "mixed_vs_separate": {
+    "backend": "baseline",
+    "atol": 0.04,
+    "rtol": 0.02,
+    "elements": 303872,
+    "mismatches": 12822,
+    "max_abs": 0.15625,
+    "index": [0, 1380],
+    "subsequent_kv_assertions_reached": false
+  }
+}

@@ -108,6 +108,22 @@ bash scripts/autodl.sh full
 - 可选运行 `bash scripts/nsight_gqa.sh systems` 和 `bash scripts/nsight_gqa.sh compute`。固定批量 16、长度 4096、8 片，另存到独立目录，禁止混入性能汇总。前者看 CUDA 启动与空隙，后者看两个主内核的 DRAM、L2 与活跃 warp 指标。先查工具版本、驱动和计数器权限。缺失指标或无权限时记录缺项并结束该项，不改驱动设置。归并独立微测见 `resources.json`。
 - 历史第 52 条记录使用 FlashAttention 2.7.4.post1 与 Transformers 4.57.1。若已有匹配环境，先按 [诊断文档](request52.md) 运行，避免准备脚本改变版本。当前 quick/full 使用的版本不能自动视为原环境。
 
+### 逐元素 logits 检查失败时的独立诊断
+
+[首次 RTX 4090 快速验证的失败摘要](../benchmarks/rtx4090/quick-strict.json) 来自终端输出和测试日志。47 个测试中有两个测试方法报错，其中一个产生五条子测试失败记录。五组都在贪心序列一致后比较 logits 时失败。单头与双头失败统计相同，仍需直接比较两者。原始后端的混批与分开前向也在 logits 检查失败，尚未执行后续 KV 断言。这些记录无法判定偏差来源，也没有正式计时结果。
+
+保留第一次的 `-incomplete.zip`。只有在模型已校验且环境已准备好时，才可另起一次有标记的诊断。下例适用于与原 `qwen3-lab` 并列的诊断目录，复用它的模型与虚拟环境。
+
+```bash
+export OMP_NUM_THREADS=2 TORCHINDUCTOR_COMPILE_THREADS=1
+NANOVLLM_LOGIT_CHECK=audit ../qwen3-lab/.venv-autodl/bin/python scripts/run_decode.py quick \
+  --model ../qwen3-lab/models/Qwen3-0.6B
+```
+
+默认 strict 判据保留。audit 单独记录每行原判据失败数量、最大绝对差、相对 L2 与 top-1。参考历史 4090 测试的 3% 逐行相对 L2 上限，另要求 top-1 和定步贪心序列一致。这个上限是本项目诊断条件，不能证明所有场景等价。每个纯解码层按实际 Q 和缓存对照独立 FP32 参考。两个 CUDA 后端分别要求双头和单头的整段 logits 逐元素相等。跨页混批额外核对每层真实 K/V 写入、历史未变和每个查询的因果前缀。诊断对混批写入检查的是实际投影值，另报告和分开前向的差距。计时进程不安装诊断钩子。
+
+带 `audit` 名称的成功归档只表示上述诊断通过。不得据此宣称原始逐元素检查已通过。若逐层输出、写入、历史、头数对照或贪心序列失败，保留首个失败点和环境，停止性能归因。
+
 ## 5. 下载与关机
 
 ```bash

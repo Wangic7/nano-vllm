@@ -146,6 +146,12 @@ def run(args, out, env):
     impl = "sdpa" if reference else "flash"
     dtype = "float16" if reference else "bfloat16"
     profile = "本机 SDPA / FP16 功能验证" if reference else "FlashAttention 2 / BF16"
+    logit_check = env.get("NANOVLLM_LOGIT_CHECK", "strict")
+    if logit_check not in ("strict", "audit"):
+        raise ValueError("NANOVLLM_LOGIT_CHECK must be strict or audit")
+    if logit_check == "audit":
+        profile += "，逐层诊断（未通过原逐元素标准的配置须单独标明）"
+        print("AUDIT: original logit mismatches recorded separately. Not a strict pass.", flush=True)
     full = args.stage == "full"
     env.update(NANOVLLM_TEST_MODEL=str(args.model), NANOVLLM_TEST_ATTENTION=impl,
                HF_HUB_OFFLINE="1", PYTHONUNBUFFERED="1", TOKENIZERS_PARALLELISM="false")
@@ -165,6 +171,7 @@ def run(args, out, env):
         "gpu": torch.cuda.get_device_name(), "capability": torch.cuda.get_device_capability(),
         "cuda": torch.version.cuda, "python": sys.version.split()[0],
         "versions": {name: version(name) for name in names}, "stage": args.stage,
+        "logit_check": logit_check,
         "source_sha256": {p.relative_to(ROOT).as_posix(): sha256(p.read_bytes()).hexdigest() for p in src},
     }
     (out / "environment.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
@@ -184,6 +191,14 @@ def run(args, out, env):
         return output
 
     tests = command("tests", "-m", "unittest", "discover", "-s", "tests", "-v")
+    audit_rows = [line for line in tests.splitlines() if line.startswith("LOGITS ")]
+    if logit_check == "audit":
+        if not audit_rows or not all(marker in tests for marker in ("PAIR cuda exact", "PAIR both exact", "MIXED layers=")):
+            raise RuntimeError("Missing audit checks. Inspect tests.log")
+        for line in tests.splitlines():
+            row = line.split(" ... ")[-1]
+            if row.startswith(("PAIR ", "MIXED ", "DECODE ", "LOGITS mixed/", "KV cross-batch")):
+                print(row, flush=True)
     if not reference and ("skipped" in tests or "\nOK\n" not in tests):
         raise RuntimeError("Expected all GPU tests without skips. Inspect tests.log")
     print(tests.strip().splitlines()[-1], flush=True)
@@ -206,6 +221,10 @@ def run(args, out, env):
                "计时含 Python 发射造成的流上空隙。p95 取各轮均值的分位数。耗时比小于 1 表示更快。",
                "", "## 随机输入", "",
                micro_table(grid, shapes={(b, n, n) for b in batch for n in lengths})]
+    if audit_rows:
+        summary += ["", "## 逐层诊断与原逐元素判据的差异", "",
+                    "old_misses 是每行未通过原逐元素检查的个数。诊断通过不能标为原始测试通过。",
+                    "", "```", *audit_rows, "```"]
     snap = out / "layer3.pt"
     command("capture", "capture_decode.py", "--model", args.model, "--layer", 3, "--batch", 2,
             "--prompt-length", 256, "--dtype", dtype, "--attention-impl", impl, "--output", snap)
@@ -259,7 +278,8 @@ def main():
     args.model = args.model.expanduser().resolve(strict=True)
     (ROOT / "runs").mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    out = Path(tempfile.mkdtemp(prefix=f"{args.stage}-{stamp}-", dir=ROOT / "runs"))
+    tag = "audit-" if os.environ.get("NANOVLLM_LOGIT_CHECK") == "audit" else ""
+    out = Path(tempfile.mkdtemp(prefix=f"{args.stage}-{tag}{stamp}-", dir=ROOT / "runs"))
     print("Output", out, flush=True)
     status = "incomplete"
     try:
