@@ -53,7 +53,7 @@ def events(lines):
     raise InvalidStream("missing_done")
 
 
-def read_metrics(lines, scheduled, clock=time.perf_counter):
+def read_metrics(lines, scheduled, clock=time.perf_counter, *, keep_synthetic_ids=False):
     times, counts, sequence = [], [], []
     usage = None
     finished = False
@@ -88,6 +88,7 @@ def read_metrics(lines, scheduled, clock=time.perf_counter):
     grouped = any(n > 1 for n in counts)
     return {
         "output_sha256": trace_hash(sequence),
+        **({"synthetic_ids": sequence} if keep_synthetic_ids else {}),
         "tokens": usage, "ttft_ms": times[0], "grouped": grouped,
         "tpot_ms": (times[-1] - times[0]) / (usage - 1) if len(times) > 1 else None,
         "itl_ms": None if grouped else [b - a for a, b in zip(times, times[1:])],

@@ -16,7 +16,7 @@
 | [RMSNorm rounding study](benchmarks/rtx4090/rounding/) | Opt-in `--norm-mode full` matched all greedy sequences in six conditions on the same four synthetic prompts. Under forced history, 55 logits still exceeded tolerance. |
 | [Offline Split-KV selection](docs/split_policy.md) | Choose splits for exact, uniform decode shapes. Five of sixteen measured shapes selected more than one split. End-to-end impact remains unmeasured. |
 | [Mixed scheduler on RTX 4090](benchmarks/rtx4090/trials/) | Median output throughput increased 18.4% vs prefill-first on the synthetic trace. Only 49, 47 and 49 of 64 greedy sequences matched. [Request 52 probe](docs/request52.md) checks the actual sampled ID at ties. |
-| [Streaming service benchmark](serving_lab/README.md) | Alternating vLLM prefix caching trials with SSE and server metrics. The local v0.11.2 SLO patch and loopback checks passed. GPU service evaluation pending. |
+| [Streaming service benchmark](serving_lab/README.md) | Native vLLM v0.11.2 on RTX 4090. All 48 requests in the first pair met the joint latency target. Only 12 of 24 output sequences matched across cache settings. |
 
 [AutoDL 单卡实验指南](docs/AutoDL.md)　[GTX 1650 Ti 实测与原始数据](benchmarks/gtx1650ti/)　[CUDA 源码](nanovllm/kernels/paged_decode.cu)　[Triton 源码](nanovllm/kernels/fused_qkv.py)
 

@@ -13,7 +13,7 @@
 
 ## 服务端计量的缺口
 
-[vLLM 请求统计](https://github.com/vllm-project/vllm/blob/v0.11.2/vllm/v1/metrics/stats.py) 分别保存首次输出延迟和完成时的平均解码间隔。[Prometheus 记录器](https://github.com/vllm-project/vllm/blob/v0.11.2/vllm/v1/metrics/loggers.py) 汇总了两个直方图。仅知道两项各有 90% 达标，无法恢复同时达标的请求集合。这里的[本地补丁](../serving_lab/vllm-0.11.2-slo.patch)在请求完成时判断两项条件，输出低基数计数器，不附请求 ID。补丁只补足观测能力。未在真实 vLLM 服务中验证，尚无依据宣称已消除性能瓶颈，也未向上游发起 PR。
+[vLLM 请求统计](https://github.com/vllm-project/vllm/blob/v0.11.2/vllm/v1/metrics/stats.py) 分别保存首次输出延迟和完成时的平均解码间隔。[Prometheus 记录器](https://github.com/vllm-project/vllm/blob/v0.11.2/vllm/v1/metrics/loggers.py) 汇总了两个直方图。仅知道两项各有 90% 达标，无法恢复同时达标的请求集合。这里的[本地补丁](../serving_lab/vllm-0.11.2-slo.patch)在请求完成时判断两项条件，输出低基数计数器，不附请求 ID。补丁只补足观测能力。已通过 [RTX 4090 上的 vLLM 0.11.2 原生服务](../serving_lab/README.md)核对实际计数。首次对照两侧各完成 24 个请求，每侧 1536 个生成 token。全部达到给定延迟阈值，非达标分支仍由独立用例覆盖。未向上游发起 PR，不能由此推断性能提升。
 
 ## 数据许可与可复现性
 

@@ -1,6 +1,6 @@
 # 多轮共享前缀的流式请求回放
 
-这个客户端使用 Python 标准库，向本机 vLLM 的 `/v1/chat/completions` 发送定时到达的合成请求。适合比较相同负载下前缀缓存开关对首 Token 延迟和有效吞吐量的影响。已通过 HTTP 回环、报告重算和指定版本的源码级计数测试，尚无 GPU 服务实测结果。
+这个客户端使用 Python 标准库，向本机 vLLM 的 `/v1/chat/completions` 发送定时到达的合成请求。适合比较相同负载下前缀缓存开关对首 Token 延迟和有效吞吐量的影响。已在单张 RTX 4090 上运行原生服务，校验了流式输出、请求数量、生成长度和联合 SLO 计数。
 
 ## 本机自检
 
@@ -22,6 +22,17 @@ python -B serving_lab/bench.py --dry-run --output runs/trace.json
 ```
 
 记录位于输出目录的 `plan.json`、`trial-*.json` 和 `summary.json`。每次启动有独立的日志子目录。第一个有贪心序列差异的完整对照结束后即停止，保留差异。若启动失败，可在同一环境修复问题后以相同参数续跑。版本、模型或测试负载变化时使用新目录。
+
+### 首组有差异时的复查
+
+先检查首组的 `trial-0-0.json` 和 `trial-0-1.json`，确认模型、服务参数、输入摘要、返回长度、服务端计数和两侧请求顺序。如果测量完整且第一组有输出差异，可将已审阅的 `summary.json` 的 SHA256 传给独立复查命令。
+
+```bash
+"$VLLM_PYTHON" -B -u -m serving_lab.recheck --model "$MODEL" \
+    --source runs/native-cache --out runs/cache-review --reviewed-sha256 "$REVIEWED_SHA256"
+```
+
+复查会重新计算首组摘要。验证通过后把原始计划和首组数据复制到新目录，在相同设备和环境下完成开→关、关→开的两组对照。保留原始差异，不将差异改判为通过。另以每秒一次到达、`--max-num-seqs 1` 运行一组，记录合成请求的输出 ID，核对两种配置首次分歧的位置。这一组同时改变了到达速率和并发上限，只用于诊断，不能并入前三轮的吞吐统计。脚本不会写入首组原始目录。
 
 ## 固定镜像的服务对照
 
@@ -59,7 +70,7 @@ python -B -m serving_lab.ab report --out runs/cache-full
 python -B -m serving_lab.verify_overlay /path/to/vllm-v0.11.2
 ```
 
-验证器仅需指定版本的 `vllm/v1/metrics/{stats,loggers}.py`。检查源文件 SHA256，编译打补丁后的两份文件，从语法树提取真实完成统计方法和新增计数分支，模拟外部依赖，测试阈值、单 Token、损坏、终止及非有限值。本机 Windows 和 WSL 均通过 9 个断言场景。真实服务启动、GPU 性能和指标暴露仍须在目标环境确认。[设计依据和数据许可](../docs/frameworks.md)
+验证器仅需指定版本的 `vllm/v1/metrics/{stats,loggers}.py`。检查源文件 SHA256，编译打补丁后的两份文件，从语法树提取真实完成统计方法和新增计数分支，模拟外部依赖，测试阈值、单 Token、损坏、终止及非有限值。本机 Windows 和 WSL 均通过 9 个断言场景。4090 原生服务的首组开关对照共完成 48 个请求，客户端与服务端计数一致，24 对中只有 12 对完整输出相同。[设计依据和数据许可](../docs/frameworks.md)
 
 ### 可选监控
 

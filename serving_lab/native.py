@@ -80,7 +80,7 @@ def local_server(model, work, enabled, log_path):
                 pass
 
 
-def run(model, out, rounds):
+def run(model, out, rounds, *, reviewed_pair=None, checkpoint=None):
     model = model.resolve(strict=True)
     for name, sha in MODEL.items():
         if digest(model / name) != sha:
@@ -114,6 +114,8 @@ def run(model, out, rounds):
                 with local_server(model, work, enabled, attempt / "server.log"):
                     ab.measure(trace, enabled, trial, plan)
                 trial.rename(path)
+                if checkpoint:
+                    checkpoint()
             record = json.loads(path.read_bytes())
             if record["meta"] != plan or record["enabled"] is not enabled:
                 raise RuntimeError("Unexpected checkpoint metadata")
@@ -122,9 +124,11 @@ def run(model, out, rounds):
                 summary = ab.summarize(reports, trace)
                 ab.save(out / "summary.json", summary)
                 print("CACHE", summary["pairs"][-1], flush=True)
-                if not summary["all_greedy_equal"]:
+                if not summary["all_greedy_equal"] and reviewed_pair is None:
                     print("REVIEW: greedy outputs differ, stopping after the completed pair.", flush=True)
                     return
+                if len(reports) == 2 and reviewed_pair is not None and summary != reviewed_pair:
+                    raise ValueError("Reviewed pair does not match the first two reports")
 
 
 def main():
