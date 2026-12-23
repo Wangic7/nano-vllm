@@ -158,3 +158,18 @@ if [ -n "$latest" ]; then ls -lt "$latest" | head; fi
 ```
 
 首次运行的目的是得到可复核的结论。如果 CUDA 跑得更慢，保留该配置并分析分片、访存、线程块工作量和发射成本。不要用单层中最好的一个数字替代整个引擎的表现。
+
+## 已有 quick 归档时分阶段验收
+
+以下复查依赖包含四条合成请求和五条路径的同一份 quick 归档。指定两个独立虚拟环境中的 Python、原始模型目录及新输出目录。控制进程只依赖标准库，实测在 Linux 单卡上进行。
+
+```bash
+python -B -u run_trials.py --nano "$NANO_PYTHON" --model "$MODEL" --archive "$ARCHIVE" --out runs/trial-01
+python -B -u run_trials.py --nano "$NANO_PYTHON" --service "$VLLM_PYTHON" --model "$MODEL" --archive "$ARCHIVE" --out runs/trial-01
+```
+
+第一条命令执行定步算子对照、第 52 条请求的两个独立组批和三轮 A/B/C 调度。第二条可直接运行全部实验，也可在第一条结束后补跑 [vLLM 服务](../serving_lab/README.md)。`scripts/trials.sh` 是特定实验目录结构的快捷入口，仅适用于脚本所在目录为 `trilab/scripts`，且相邻实验目录名称与其中的参数一致时。
+
+查看 `status.json`。OK 仅表示通过该阶段的检查。REVIEW 保留实测的输出差异，FAILED 保留失败日志并允许其余独立项目继续。重复同一命令会跳过 OK 和 REVIEW，不覆盖已完成的调度轮次。相同目录下的模型、归档和代码摘要必须匹配。更换代码或依赖后用新的目录重新验证。ZIP 包包含结构化报告，不含日志、模型或虚拟环境。
+
+[4090 复查](../benchmarks/rtx4090/trials/)保留实际时延与输出差异。早期实验包在同分时使用了 `topk` 顺序，旧探针 OK 状态不作为通过依据。现在使用引擎实际的 `argmax` 结果。

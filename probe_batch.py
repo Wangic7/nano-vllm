@@ -122,7 +122,9 @@ def run_one(engine, policy, prompt, peers):
 
 def summary(logits):
     values, ids = logits.topk(2)
-    return {"top2": ids.tolist(), "logit_291": logits[291].item(), "logit_287": logits[287].item(), "margin": (values[0] - values[1]).item(),
+    # topk may permute ties. ModelRunner uses argmax, verified against the sampled ID in run_one.
+    return {"greedy_id": logits.argmax().item(), "ties": (logits == values[0]).sum().item(),
+            "top2": ids.tolist(), "logit_291": logits[291].item(), "logit_287": logits[287].item(), "margin": (values[0] - values[1]).item(),
             "logit_291_minus_287": (logits[291] - logits[287]).item()}
 
 

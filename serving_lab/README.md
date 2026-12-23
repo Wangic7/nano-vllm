@@ -13,6 +13,16 @@ python -B serving_lab/bench.py --dry-run --output runs/trace.json
 
 默认 8 个会话、每个 3 轮、每秒 2 次请求，每次固定输出 64 个 Token。每个会话共享一段模拟代码。后续请求加入固定的历史问答，避免模型输出变化影响下一轮的输入。请求按预定时间到达，不等待上一轮结束，同一会话的不同轮次可能重叠。这是开放式负载模拟，不能用于评价回答质量或真实 Agent 的运行时间。
 
+## 无 Docker 的单卡对照
+
+在单独的 Linux 虚拟环境安装 vLLM 0.11.2、PyTorch 2.9.0 和 Transformers 4.57.6，保留 nano-vLLM 自己的 PyTorch 环境。指定已有的本地模型目录。主机需要 Git、空闲 GPU 和回环端口 8000。运行时校验权重与两个上游源文件，在临时目录复制 vLLM 包并应用同一补丁，不修改已安装的源文件。使用 eager 模式，性能结果与下文的 Docker 实验分开记录。
+
+```bash
+"$VLLM_PYTHON" -B -m serving_lab.native --model "$MODEL" --out runs/native-cache
+```
+
+记录位于输出目录的 `plan.json`、`trial-*.json` 和 `summary.json`。每次启动有独立的日志子目录。第一个有贪心序列差异的完整对照结束后即停止，保留差异。若启动失败，可在同一环境修复问题后以相同参数续跑。版本、模型或测试负载变化时使用新目录。
+
 ## 固定镜像的服务对照
 
 在仓库根目录运行。先验证合成轨迹和客户端。每次新运行指定一个尚不存在的输出目录，避免覆盖之前的结果。

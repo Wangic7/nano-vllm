@@ -2,11 +2,20 @@ import unittest
 from unittest.mock import patch
 
 from bench_online import make_trace
-from probe_batch import check_chunk, inputs
+from probe_batch import check_chunk, inputs, summary
 from scripts.probe_legacy import ARCHIVED, verify
 
 
 class ProbeTests(unittest.TestCase):
+    def test_argmax_breaks_ties_by_first_id(self):
+        import torch
+        logits = torch.zeros(300)
+        logits[287] = logits[291] = 10.9375
+        result = summary(logits)
+        self.assertEqual(result["greedy_id"], 287)
+        self.assertEqual(result["ties"], 2)
+        self.assertEqual(result["margin"], 0.)
+
     def test_one_based_request_and_peers(self):
         trace = make_trace("mixed", 64, 20.0, 0)
         prompt, peers = inputs(7)

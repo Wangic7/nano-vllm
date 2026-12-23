@@ -1,0 +1,240 @@
+{
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "torch": "2.5.1+cu124",
+  "dtype": "bfloat16",
+  "attention": "flash",
+  "trace_sha256": "9acb22959bf30b3ea1760cb4180288eaece33f084130e734c74cf5f0fcc40bdf",
+  "request": 52,
+  "probe_sha256": "df6d28b3f432b26f0e81ec4947023f624f2456b8c0cb170ef1a8a3178dd8132c",
+  "source_sha256": "77fb0d70df8868fafb4116e1400cf8016aeab7fae599030c3b2db785642fa56c",
+  "rows": [
+    {
+      "peers": 1,
+      "policy": "prefill_first",
+      "emitted_id": 291,
+      "batch": 1,
+      "row": 0,
+      "projection_max_abs": 0.0,
+      "hidden_max_abs_vs_prefill": 0.0,
+      "score_291_minus_287_fp64": 0.022718591266311705,
+      "top2": [
+        291,
+        287
+      ],
+      "ties": 1,
+      "single_id": 291,
+      "score_291": 10.9375,
+      "score_287": 10.875,
+      "packed_tokens": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "decode_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "peers": 1,
+      "policy": "mixed",
+      "emitted_id": 287,
+      "batch": 2,
+      "row": 1,
+      "projection_max_abs": 0.03125,
+      "hidden_max_abs_vs_prefill": 0.3515625,
+      "score_291_minus_287_fp64": -0.0013915186282247305,
+      "top2": [
+        291,
+        287
+      ],
+      "ties": 2,
+      "single_id": 287,
+      "score_291": 10.9375,
+      "score_287": 10.9375,
+      "packed_tokens": [
+        257,
+        257,
+        257,
+        257,
+        257,
+        257,
+        257,
+        257
+      ],
+      "decode_counts": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "peers": 7,
+      "policy": "prefill_first",
+      "emitted_id": 291,
+      "batch": 1,
+      "row": 0,
+      "projection_max_abs": 0.0,
+      "hidden_max_abs_vs_prefill": 0.0,
+      "score_291_minus_287_fp64": 0.022718591266311705,
+      "top2": [
+        291,
+        287
+      ],
+      "ties": 1,
+      "single_id": 291,
+      "score_291": 10.9375,
+      "score_287": 10.875,
+      "packed_tokens": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "decode_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "peers": 7,
+      "policy": "mixed",
+      "emitted_id": 287,
+      "batch": 8,
+      "row": 7,
+      "projection_max_abs": 0.0625,
+      "hidden_max_abs_vs_prefill": 0.25,
+      "score_291_minus_287_fp64": 0.005068068974651396,
+      "top2": [
+        291,
+        287
+      ],
+      "ties": 2,
+      "single_id": 287,
+      "score_291": 11.0,
+      "score_287": 11.0,
+      "packed_tokens": [
+        263,
+        263,
+        263,
+        263,
+        263,
+        263,
+        263,
+        263
+      ],
+      "decode_counts": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    {
+      "peers": null,
+      "policy": "prefill_first",
+      "emitted_id": 291,
+      "batch": 4,
+      "row": 0,
+      "projection_max_abs": 0.03125,
+      "hidden_max_abs_vs_prefill": 0.0,
+      "score_291_minus_287_fp64": 0.04095424781553447,
+      "top2": [
+        291,
+        287
+      ],
+      "ties": 1,
+      "single_id": 291,
+      "score_291": 10.9375,
+      "score_287": 10.875,
+      "packed_tokens": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        448
+      ],
+      "decode_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "peers": null,
+      "policy": "mixed",
+      "emitted_id": 291,
+      "batch": 27,
+      "row": 24,
+      "projection_max_abs": 0.03125,
+      "hidden_max_abs_vs_prefill": 0.625,
+      "score_291_minus_287_fp64": 0.014518210897222161,
+      "top2": [
+        291,
+        287
+      ],
+      "ties": 1,
+      "single_id": 291,
+      "score_291": 10.9375,
+      "score_287": 10.875,
+      "packed_tokens": [
+        280,
+        280,
+        280,
+        280,
+        280,
+        280,
+        280,
+        408
+      ],
+      "decode_counts": [
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24
+      ]
+    }
+  ]
+}
