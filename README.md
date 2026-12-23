@@ -11,6 +11,7 @@
 | Experiment | Evidence and limits |
 | --- | --- |
 | [Paired GQA heads](benchmarks/gtx1650ti/pairs/) | Opt in with `decode_q_per_cta=2` on CUDA attention. At 4096 tokens, one split and FP16, the single-layer interval fell 31.17% for batch 16 and rose 12.88% for batch 1 on SM75. |
+| [RTX 4090 vs FlashAttention 2](benchmarks/rtx4090/gqa/) | BF16, batch 16, length 1024, one split. Sharing KV reduced attention time by 17.12% against single-head CUDA. Including the original preprocessing, the paired change was +0.17%. |
 | [RTX 4090 BF16 audit](docs/quick4090.md) | Three fixed schedules × five paths. Paired and single-head fused paths produced identical logits. Fused preprocessing changed a greedy choice at a baseline tie. Strict checks still fail. |
 | [Offline Split-KV selection](docs/split_policy.md) | Choose splits for exact, uniform decode shapes. Five of sixteen measured shapes selected more than one split. End-to-end impact remains unmeasured. |
 | [Mixed scheduler audit](docs/scheduler-audit.md) | Nine synthetic replay logs. Higher throughput accompanied by output differences. [Request 52 probe](docs/request52.md) compares the actual logits under controlled batching. |
