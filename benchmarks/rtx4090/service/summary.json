@@ -1,0 +1,277 @@
+{
+  "source_sha256": "65c3577d70a6b6f533b248fb912a5b88aa23d08c7f7311412073694577b27891",
+  "versions": {
+    "vllm": "0.11.2",
+    "torch": "2.9.0",
+    "transformers": "4.57.6",
+    "triton": "3.5.0"
+  },
+  "gpu": "NVIDIA GeForce RTX 4090, 570.124.04",
+  "patch_sha256": "b0a024c466080be5ced1d3da8adc5cb71f10d79f5605117369b09022f004e11a",
+  "patched_files": {
+    "loggers.py": "2310f2f9d0719a49191e4fd377b24d2b4e67e2a41f850719bd4bc88c0c45e21a",
+    "stats.py": "e9070db45e5cc1124fa8d6c0220c04d449935c3feca8db7eb0f27a5879193e85"
+  },
+  "alternating": {
+    "trace": "d68acf7e9a5a3026bce06206aad5169fd93bb3cdea089f62e8b1b1482b214da7",
+    "pairs": [
+      {
+        "equal_greedy_sequences": 12,
+        "requests": 24,
+        "client_ttft_p95_delta_ms": 1.883304119110086,
+        "client_goodput_delta_rps": 0.021205521406144623
+      },
+      {
+        "equal_greedy_sequences": 13,
+        "requests": 24,
+        "client_ttft_p95_delta_ms": -5.10265119373798,
+        "client_goodput_delta_rps": 0.0025070339458479474
+      },
+      {
+        "equal_greedy_sequences": 14,
+        "requests": 24,
+        "client_ttft_p95_delta_ms": 6.477999314665805,
+        "client_goodput_delta_rps": 0.004164989815263809
+      }
+    ],
+    "runs": [
+      {
+        "round": 1,
+        "enabled": false,
+        "ttft_p95_ms": 30.87376467883587,
+        "tpot_p95_ms": 11.68181137551391,
+        "itl_p95_ms": 12.177813425660133,
+        "client_rps": 1.9807613526109917,
+        "tok_s": 126.76872656710347,
+        "server_mean_prefill_ms": 11.285098580022654,
+        "server_mean_ttft_ms": 15.113532543182373,
+        "hits": 0.0,
+        "queries": 0.0,
+        "slo_server": 24.0,
+        "slo_client": 24,
+        "preemptions": 0.0,
+        "itl_samples": 1512,
+        "grouped_streams": 0
+      },
+      {
+        "round": 1,
+        "enabled": true,
+        "ttft_p95_ms": 32.757068797945955,
+        "tpot_p95_ms": 7.630104145833424,
+        "itl_p95_ms": 8.47979448735714,
+        "client_rps": 2.0019668740171364,
+        "tok_s": 128.12587993709673,
+        "server_mean_prefill_ms": 9.947290333608786,
+        "server_mean_ttft_ms": 13.422667980194092,
+        "hits": 14336.0,
+        "queries": 21984.0,
+        "slo_server": 24.0,
+        "slo_client": 24,
+        "preemptions": 0.0,
+        "itl_samples": 1512,
+        "grouped_streams": 0
+      },
+      {
+        "round": 2,
+        "enabled": true,
+        "ttft_p95_ms": 27.03115381300449,
+        "tpot_p95_ms": 7.477683674484965,
+        "itl_p95_ms": 7.542397826910019,
+        "client_rps": 2.0034062400820725,
+        "tok_s": 128.21799936525264,
+        "server_mean_prefill_ms": 9.707240077356497,
+        "server_mean_ttft_ms": 12.500554323196411,
+        "hits": 14336.0,
+        "queries": 21984.0,
+        "slo_server": 24.0,
+        "slo_client": 24,
+        "preemptions": 0.0,
+        "itl_samples": 1512,
+        "grouped_streams": 0
+      },
+      {
+        "round": 2,
+        "enabled": false,
+        "ttft_p95_ms": 32.13380500674247,
+        "tpot_p95_ms": 11.033700093153923,
+        "itl_p95_ms": 11.550724506378174,
+        "client_rps": 2.0008992061362245,
+        "tok_s": 128.05754919271837,
+        "server_mean_prefill_ms": 11.247734539210796,
+        "server_mean_ttft_ms": 15.143295129140219,
+        "hits": 0.0,
+        "queries": 0.0,
+        "slo_server": 24.0,
+        "slo_client": 24,
+        "preemptions": 0.0,
+        "itl_samples": 1512,
+        "grouped_streams": 0
+      },
+      {
+        "round": 3,
+        "enabled": false,
+        "ttft_p95_ms": 31.61296509206294,
+        "tpot_p95_ms": 8.061599477179467,
+        "itl_p95_ms": 8.401984721422203,
+        "client_rps": 1.9993780513639225,
+        "tok_s": 127.96019528729104,
+        "server_mean_prefill_ms": 11.859170782069365,
+        "server_mean_ttft_ms": 15.154033899307251,
+        "hits": 0.0,
+        "queries": 0.0,
+        "slo_server": 24.0,
+        "slo_client": 24,
+        "preemptions": 0.0,
+        "itl_samples": 1512,
+        "grouped_streams": 0
+      },
+      {
+        "round": 3,
+        "enabled": true,
+        "ttft_p95_ms": 38.090964406728745,
+        "tpot_p95_ms": 11.190552483238871,
+        "itl_p95_ms": 11.6310715675354,
+        "client_rps": 2.0035430411791864,
+        "tok_s": 128.22675463546793,
+        "server_mean_prefill_ms": 10.983314365148544,
+        "server_mean_ttft_ms": 15.967766443888346,
+        "hits": 14336.0,
+        "queries": 21984.0,
+        "slo_server": 24.0,
+        "slo_client": 24,
+        "preemptions": 0.0,
+        "itl_samples": 1449,
+        "grouped_streams": 1
+      }
+    ],
+    "matched_per_turn": [
+      [
+        3,
+        2,
+        7
+      ],
+      [
+        3,
+        2,
+        8
+      ],
+      [
+        6,
+        2,
+        6
+      ]
+    ],
+    "within_mode_equal": {
+      "off": [
+        20,
+        16,
+        17
+      ],
+      "on": [
+        23,
+        17,
+        18
+      ]
+    }
+  },
+  "single": {
+    "trace": "b59d275e967a08fcf710ad9a9bdbb740006da5b75fa16e078d89a24fc9663c0c",
+    "pairs": [
+      {
+        "equal_greedy_sequences": 18,
+        "requests": 24,
+        "client_ttft_p95_delta_ms": -4.0195439010858465,
+        "client_goodput_delta_rps": -0.007325910018951554
+      }
+    ],
+    "runs": [
+      {
+        "round": 1,
+        "enabled": false,
+        "ttft_p95_ms": 33.58453474938869,
+        "tpot_p95_ms": 11.045016508017268,
+        "itl_p95_ms": 11.593636125326157,
+        "client_rps": 1.020126319059303,
+        "tok_s": 65.2880844197954,
+        "server_mean_prefill_ms": 13.651265452305475,
+        "server_mean_ttft_ms": 16.47375027338664,
+        "hits": 0.0,
+        "queries": 0.0,
+        "slo_server": 24.0,
+        "slo_client": 24,
+        "preemptions": 0.0,
+        "itl_samples": 1512,
+        "grouped_streams": 0
+      },
+      {
+        "round": 1,
+        "enabled": true,
+        "ttft_p95_ms": 29.56499084830284,
+        "tpot_p95_ms": 10.762395626968807,
+        "itl_p95_ms": 11.123812943696976,
+        "client_rps": 1.0128004090403515,
+        "tok_s": 64.8192261785825,
+        "server_mean_prefill_ms": 13.932595339914164,
+        "server_mean_ttft_ms": 17.00480779012044,
+        "hits": 14336.0,
+        "queries": 21984.0,
+        "slo_server": 24.0,
+        "slo_client": 24,
+        "preemptions": 0.0,
+        "itl_samples": 1512,
+        "grouped_streams": 0
+      }
+    ],
+    "matched_per_turn": [
+      [
+        8,
+        2,
+        8
+      ]
+    ],
+    "first_changes": [
+      [
+        1,
+        2,
+        47,
+        348,
+        429
+      ],
+      [
+        2,
+        2,
+        14,
+        16,
+        15
+      ],
+      [
+        3,
+        2,
+        29,
+        10868,
+        3363
+      ],
+      [
+        4,
+        2,
+        51,
+        13,
+        11
+      ],
+      [
+        7,
+        2,
+        14,
+        15,
+        16
+      ],
+      [
+        8,
+        2,
+        14,
+        15,
+        16
+      ]
+    ]
+  }
+}
