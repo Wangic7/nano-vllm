@@ -8,6 +8,12 @@
 
 # Qwen3 paged decode in nano-vLLM
 
+Explore the [cache and scheduler replay diagnostics](docs/replay-diagnostics.md), including the limits of the output comparisons. To build the interactive report in Chinese from the published measurements, run the following command from the repository root with Python 3.10+ and open the resulting HTML file offline. No model weights or GPU are required.
+
+```sh
+python -B -m scripts.build_report runs/qwen3-report.html
+```
+
 | Experiment | Evidence and limits |
 | --- | --- |
 | [Paired GQA heads](benchmarks/gtx1650ti/pairs/) | Opt in with `decode_q_per_cta=2` on CUDA attention. At 4096 tokens, one split and FP16, the single-layer interval fell 31.17% for batch 16 and rose 12.88% for batch 1 on SM75. |

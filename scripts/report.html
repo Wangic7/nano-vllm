@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qwen3-0.6B · 单卡推理实验</title>
+<style>
+:root{--paper:#f5f5f1;--ink:#142d30;--sub:#506669;--rule:#d4ded9;--card:#fff;--soft:#edf1ef;--teal:#006855;--tealbg:#d2eee2;--red:#a33922;--redbg:#ffe2d6;--accent:#1b5483;--mid:#526a89;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,94%);margin:auto;padding:30px 0}header,.row,nav,.legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-1px;line-height:1.3;margin:6px 0}h2{font-size:clamp(19px,2.8vw,27px);line-height:1.45}h3{font-size:16px}strong{font-weight:650}
+.eyebrow,small,.small,.muted,footer{color:var(--sub);font-size:13px}.eyebrow{font:bold 12px/1.5 Consolas,monospace;color:var(--teal);letter-spacing:1.4px}
+.chip{border:1px solid var(--rule);padding:7px 12px;border-radius:6px;font:13px Consolas,monospace}
+button,select{color:inherit;cursor:pointer;font:inherit;font-weight:600;border:0;background:var(--soft);border-radius:6px;padding:8px 13px}button:hover,select:hover{filter:brightness(.95)}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+nav{justify-content:start;margin:24px 0;gap:8px;border-bottom:1px solid var(--rule);padding-bottom:14px}
+nav button{background:transparent;font-size:16px;color:var(--sub)}nav button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+nav .print{margin-left:auto;font-size:13px}
+p{margin-top:8px}section[hidden]{display:none}.intro{max-width:930px;margin-bottom:20px}
+.panel{background:var(--card);padding:clamp(15px,2.4vw,27px);border:1px solid var(--rule);border-radius:12px;margin:14px 0}
+.split{display:grid;grid-template-columns:1.65fr 1fr;gap:28px;align-items:start}.side{padding-left:24px;border-left:1px solid var(--rule);min-width:0}
+.grid{display:grid;gap:6px;align-items:center;text-align:center;margin:16px 0 12px;font-size:14px}
+#matrix{grid-template-columns:65px repeat(8,minmax(0,1fr))}#shapes{grid-template-columns:70px repeat(3,minmax(0,1fr))}
+.grid button{font-weight:650;position:relative;min-width:0;min-height:55px;padding:6px 1px;font-size:15px}
+.grid button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+.grid button[aria-pressed=true]::after{content:"";position:absolute;width:5px;height:5px;background:currentColor;right:5px;bottom:5px;border-radius:50%}
+.good{color:var(--teal);background:var(--tealbg)}.bad{color:var(--red);background:var(--redbg)}
+.legend{justify-content:start;gap:10px;font-size:13px;color:var(--sub)}.legend span{padding:2px 7px;border-radius:4px}.titleLine{margin:8px 0 15px;font-weight:650;font-size:19px}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:14px;line-height:1.6}th{color:var(--sub);font-size:13px;font-weight:500}td,th{padding:8px 5px;border-bottom:1px solid var(--rule)}td:first-child,th:first-child{text-align:left;padding-left:0}
+.bar{height:10px;border-radius:3px;background:var(--soft);margin:5px 0 12px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}.bar .base{background:var(--mid)}.bar .ref{background:var(--sub)}
+.caption{padding:12px 0 0;color:var(--sub);font-size:13px}.key{font-weight:650;color:var(--teal)}.aside{background:var(--soft);border-radius:6px;padding:12px 14px;font-size:14px;margin-top:15px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:32px}.inline{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#shapeValue{font-size:30px;line-height:1.35;font-weight:650;margin:5px 0 12px}#shapeValue small{margin-left:10px;font-weight:500}
+.chunks{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:14px 0 8px}.chunks span{padding:9px 0;text-align:center;background:var(--tealbg);color:var(--teal);font-weight:600;border-radius:5px}
+#sBars{margin-top:18px}.bartext{display:flex;justify-content:space-between;gap:8px;line-height:1.4}label{color:var(--sub);font-size:14px}select{color:var(--ink);font-weight:500}
+footer{margin-top:22px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}footer a{color:var(--teal)}.metric{margin:14px 0 6px;font-size:13px;color:var(--sub)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#101a1e;--ink:#e6f0ee;--sub:#aec4c6;--rule:#364b4e;--card:#192629;--soft:#283b40;--teal:#86dfbc;--tealbg:#204d42;--red:#ffb29a;--redbg:#583329;--mid:#8aaade;--accent:#8dbdf7}}
+@media(max-width:880px){.split,.cols{grid-template-columns:1fr;gap:18px}.side{border-left:0;border-top:1px solid var(--rule);padding:16px 0 0}.print{display:none}}
+@media(max-width:540px){body{font-size:14px}main{width:95%;padding:16px 0}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:18px 0;padding-bottom:10px}nav button{padding:8px 1px;font-size:14px}.panel{padding:13px}.grid{gap:5px;font-size:12px}#matrix{grid-template-columns:39px repeat(8,minmax(0,1fr))}#shapes{grid-template-columns:47px repeat(3,minmax(0,1fr))}.grid button{font-size:12px;min-height:44px}.legend{gap:5px;font-size:12px}td,th{padding:7px 2px;font-size:12px}.chip{font-size:12px}.row{gap:8px}.inline{gap:6px}select{font-size:14px;padding:7px 4px}.titleLine{font-size:17px}}
+@media print{body{background:white;color:#13282d}nav,footer,.print{display:none}section[hidden]{display:block}section{break-before:page}main>section:first-of-type{break-before:auto}.panel{break-inside:avoid}main{padding:0;width:100%}.split{grid-template-columns:1.4fr 1fr;gap:16px}.cols{grid-template-columns:1fr 1fr;gap:20px}.side{padding:0 0 0 14px;border:0;border-left:1px solid var(--rule)}.panel{padding:12px}.grid{gap:5px}.grid button{min-height:38px}.intro{margin-bottom:10px}body{font-size:13px}header{margin-bottom:14px}.chip{padding:3px}h1{font-size:26px}h2{font-size:19px}td,th{font-size:12px;padding:5px 2px}.metric,.caption,.muted,.aside,.small,small{font-size:11px}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="eyebrow">AI INFRA　/　INFERENCE LAB</div><h1>Qwen3-0.6B 单卡推理实验</h1><div class="muted">算子耗时、服务延迟与生成一致性　·　合成负载</div></div><div class="chip">RTX 4090　/　BF16　/　EAGER</div></header>
+<nav aria-label="实验项目">
+<button data-tab="kernel" aria-pressed="false">01　算子</button>
+<button data-tab="cache" aria-pressed="true">02　服务</button>
+<button data-tab="scheduler" aria-pressed="false">03　调度</button>
+<button type="button" class="print" id="print">打印三项报告</button>
+</nav>
+<section id="kernel" hidden>
+<div class="intro"><h2>两个 Q 头共用 KV，哪些形状能受益？</h2><p>CUDA 每个线程块处理一个或两个 Q 头。九种输入形状与四种分片数交叉测试。切换计时范围可查看预处理的影响。</p></div>
+<div class="panel split"><div>
+<div class="row"><h3>双头相对单头的耗时变化</h3><div class="inline">
+<label>范围 <select id="stage"><option value="attention">仅注意力</option><option value="combined">含预处理</option></select></label>
+<label>分片 <select id="parts"><option>1</option><option>2</option><option>4</option><option>8</option></select></label>
+</div></div>
+<div class="grid" id="shapes"></div>
+<div class="legend"><span class="good">负值 · 耗时减少</span><span class="bad">正值 · 耗时增加</span>横轴为上下文长度，纵轴为批量</div>
+<p id="wins" class="aside"></p>
+</div><div class="side" aria-live="polite" id="shapeDetail"></div></div>
+<div class="panel cols">
+<div><h3>计时口径</h3><p>每个配置预热 20 次，5 轮，每轮 60 次。用种子 11 标定，37、73、101 复测。先在每个复测种子内算双头相对单头的耗时变化，再取中位数。耗时条分别取中位数。</p></div>
+<div><h3>保留默认单头</h3><p>含预处理的整段从投影后的 QKV 计至注意力输出。36 组对照均未达到 5% 的整段降时门槛。未测到实际 DRAM 流量，不能把局部收益外推至整个模型。</p></div>
+</div>
+</section>
+<section id="cache">
+<div class="intro"><h2>同一条请求，开关前缀缓存后还会生成相同的输出吗？</h2><p>每组 8 个会话，每个会话 3 轮固定对话。3 次交替开关对照中，72 对输出有 <strong>39 对</strong>完全相同。选中一格查看具体请求和独立单并发结果。</p></div>
+<div class="panel split"><div>
+<div class="row"><h3>完整输出有差异的次数</h3><span class="small">每格 3 次对照 · 64 个输出 token</span></div>
+<div class="grid" id="matrix"></div>
+<div class="legend"><span class="good">0 次</span><span style="background:var(--soft)">1 至 2 次</span><span class="bad">3 次</span>列为会话编号，行为对话轮次</div>
+<p class="aside">第二轮的 6 个会话在三次常规对照和一次单并发对照中均出现差异。会话 4、7 在每种开关状态下都重复得到了各自相同的输出。</p>
+</div><div class="side" id="case" aria-live="polite"></div></div>
+<div class="panel cols">
+<div><h3>缓存命中与实际延迟</h3><div id="cacheBars"></div><p class="caption">服务端统计每次运行的平均预填充时间。客户端统计首个 token 的 P95 等待时间。两项分别取三次运行的中位数。</p></div>
+<div><h3>缓存命中率 65.21% 的来源</h3>
+<table><thead><tr><th>对话</th><th>输入</th><th>估计命中</th><th>剩余</th></tr></thead><tbody id="tokens"></tbody></table>
+<p class="caption">按 16 token 整页估计。合计命中 14336 / 21984，与四次开启缓存的总计数吻合。没有逐请求命中日志。</p>
+<p>常规对照 144 条与单并发诊断 48 条均满足延迟目标。常规对照两侧吞吐都接近负载给定的 128 tok/s，不能据此推断饱和吞吐。</p>
+</div></div>
+<p class="caption">vLLM 0.11.2 · 常规对照每秒 2 条、并发上限 32。另有单并发诊断每秒 1 条。历史消息预先固定，不把上一轮的生成结果送入下一轮。</p>
+</section>
+<section id="scheduler" hidden>
+<div class="intro"><h2>混批缩短了首个 token 的等待，生成序列仍有差异</h2><p>nano-vLLM 三种策略使用相同的 64 条请求到达计划。每秒 20 条，每条输出 64 个 token。C 比 A 吞吐中位数高 18.4%。</p></div>
+<div class="panel split">
+<div><div class="row"><h3>三种策略对照</h3><label>实验轮次 <select id="round"><option value="0">三轮中位数</option><option value="1">第 1 次</option><option value="2">第 2 次</option><option value="3">第 3 次</option></select></label></div>
+<div class="metric">A 预填充优先　·　B 解码优先　·　C 混批</div>
+<table><thead><tr><th>指标</th><th>A</th><th>B</th><th>C</th></tr></thead><tbody id="schedRows"></tbody></table>
+<p class="caption">延迟单位为 ms。达标条件为 TTFT ≤ 1000 ms 且 TPOT ≤ 80 ms。最长停顿先取每条请求的最大输出间隔，再取 P95。</p></div>
+<div class="side"><h3>短请求首个 token 等待时间 P95</h3><div id="sBars"></div>
+<p class="aside" id="matches" aria-live="polite"></p></div></div>
+<div class="panel cols"><div><h3>追踪第 52 条请求</h3><p>三轮首个输出都是 A 选 291，C 选 287。按每步的采样时间重放 CPU 调度器，三轮混批共匹配 700 步、12288 个已记录输出位置。</p><p class="caption">重放能核对采样位置，无法唯一确定 GPU 内部状态。C 的末块输入行数相同，也可能经历不同的组批。</p></div>
+<div><h3>每块预填充时同批解码的请求数</h3><div id="chunkRows"></div></div></div>
+</section>
+<footer><span>实验范围　·　单卡模型与合成负载，未测生产流量</span><a href="https://github.com/Wangic7/nano-vllm/tree/feature/qwen3-decode-kernels/benchmarks/rtx4090" target="_blank" rel="noopener">查看测量与复核方法 ↗</a></footer>
+</main>
+<script type="application/json" id="data">__EXPERIMENTS__</script>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const d=JSON.parse(el('data').textContent)
+const median=a=>[...a].sort((x,y)=>x-y)[Math.floor(a.length/2)]
+const f=(v,n=2)=>Number(v).toFixed(n)
+const pct=v=>(v>0?'+':'')+f(v)+'%'
+const cells=a=>'<tr>'+a.map(x=>'<td>'+x+'</td>').join('')+'</tr>'
+const spans=a=>a.map(x=>'<span>'+x+'</span>').join('')
+const state={batch:16,length:1024}
+function bars(values,names,kinds){
+ const max=Math.max(...values)
+ return values.map((n,i)=>'<div class="bartext"><span>'+names[i]+'</span><b>'+f(n)+'</b></div><div class="bar"><i class="'+kinds[i]+'" style="width:'+100*n/max+'%"></i></div>').join('')
+}
+function activate(id){
+ document.querySelectorAll('[data-tab]').forEach(b=>{
+  b.setAttribute('aria-pressed',b.dataset.tab===id)
+  el(b.dataset.tab).hidden=b.dataset.tab!==id
+ })
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>activate(b.dataset.tab))
+el('print').onclick=()=>window.print()
+function tile(parent,txt,kind,label,pick){
+ const b=document.createElement('button')
+ b.className=kind
+ b.textContent=txt
+ b.setAttribute('aria-label',label)
+ b.setAttribute('aria-pressed','false')
+ b.onclick=()=>{
+  parent.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',n===b))
+  pick()
+ }
+ parent.append(b)
+ return b
+}
+function showShapes(){
+ const stage=el('stage').value,part=Number(el('parts').value),g=el('shapes')
+ g.innerHTML=spans(['B / L',256,1024,4096])
+ let current
+ d.kernels.filter(k=>k.split===part).forEach(k=>{
+  if(k.length===256)g.insertAdjacentHTML('beforeend',spans([k.batch]))
+  const v=k[stage],change=median(v.changes)
+  const b=tile(g,pct(change),change<0?'good':'bad','批量 '+k.batch+'，长度 '+k.length+'，变化 '+pct(change),()=>{
+   state.batch=k.batch
+   state.length=k.length
+   el('shapeDetail').innerHTML='<h3>批量 '+k.batch+'　长度 '+k.length+'　分片 '+k.split+'</h3><div id="shapeValue">'+pct(change)+'<small>配对中位数</small></div>'+
+    bars(v.us,['FlashAttention 2','单头 CUDA','双头 CUDA'],['ref','base',''])+
+    '<div class="caption">单位为微秒。三个复测种子上的配对变化分别为 '+v.changes.map(pct).join('、')+'。</div>'
+  })
+  if(state.batch===k.batch&&state.length===k.length)current=b
+ })
+ current.click()
+ const stable=d.kernels.filter(k=>k[stage].changes.every(v=>v<=-5)).length
+ el('wins').textContent='全部 36 组形状与分片组合中，'+stable+' 组在三个复测种子上都至少降低了 5% 耗时。'
+}
+el('parts').onchange=el('stage').onchange=showShapes
+showShapes()
+const grid=el('matrix')
+grid.innerHTML=spans(['会话',1,2,3,4,5,6,7,8])
+d.profiles.forEach(c=>{
+ if(c.session===1)grid.insertAdjacentHTML('beforeend',spans(['第'+c.turn+'轮']))
+ const b=tile(grid,c.mismatched,c.mismatched===3?'bad':c.mismatched===0?'good':'','会话 '+c.session+' 第 '+c.turn+' 轮，三次中有 '+c.mismatched+' 次输出不同',()=>{
+  const point=d.changes.find(a=>a[0]===c.session&&a[1]===c.turn)
+  const table=[...c.pairs,c.single].map(([a,b],i)=>cells([i===3?'单并发':'对照 '+(i+1),String.fromCharCode(a+65),String.fromCharCode(b+65),a===b?'一致':'不同'])).join('')
+  el('case').innerHTML='<h3>会话 '+c.session+'　/　第 '+c.turn+' 轮</h3><table><thead><tr><th>设置</th><th>关</th><th>开</th><th>输出</th></tr></thead><tbody>'+table+
+    '</tbody></table><p class="caption">相同字母表示该请求的完整输出相同。不同格子的字母不能互相比较。</p><p>'+
+    (point?'单并发首次差异在第 <b>'+point[2]+'</b> 个 token，ID 从 '+point[3]+' 变为 '+point[4]+'。':'单并发对照下，64 个输出 token 全部相同。')+'</p>'
+ })
+ if(c.turn===2&&c.session===7)b.click()
+})
+el('tokens').innerHTML=d.turns.map(t=>cells(['第 '+t.turn+' 轮',t.input_lengths[0],t.estimated_cached_tokens[0],t.estimated_suffix_lengths[0]])).join('')
+el('cacheBars').innerHTML=[['server_mean_prefill_ms','服务端预填充均值'],['ttft_p95_ms','客户端首个 token 等待时间 P95']].map(([key,title])=>{
+ const v=[false,true].map(on=>median(d.service.filter(r=>r.enabled===on).map(r=>r[key])))
+ return '<div class="metric">'+title+' · ms</div>'+bars(v,['关闭缓存','开启缓存'],['base',''])
+}).join('')
+function rounds(){
+ const round=Number(el('round').value),r=d.scheduler.filter(x=>!round||x.round===round)
+ const metric=key=>['A','B','C'].map(m=>median(r.map(t=>t.metrics[m][key])))
+ const labels=[['output_tps','输出 tok/s'],['slo_met','达标请求 / 64'],['short_ttft','短 TTFT P95'],['long_ttft','长 TTFT P95'],['itl','间隔 P95'],['stall','最长停顿 P95']]
+ el('schedRows').innerHTML=labels.map(([k,name])=>cells([name,...metric(k).map(x=>k==='slo_met'?x:f(x))])).join('')
+ el('sBars').innerHTML=bars(metric('short_ttft'),['A　预填充优先','B　解码优先','C　混批'],['base','ref',''])
+ el('matches').textContent='C 与 A 的完整输出一致数为 '+r.map(a=>a.metrics.C.match+'/64').join('、')+'。B 与 A 的一致数为 '+r.map(a=>a.metrics.B.match+'/64').join('、')+'。'
+ el('chunkRows').innerHTML=r.map(t=>{
+  const last=t.scheduler.chunks.at(-1)
+  return '<div class="metric">第 '+t.round+' 次 · 末步输入 '+last.rows+' 行 · 采样 '+last.output_rows+' 行</div><div class="chunks">'+spans(t.scheduler.chunks.map(c=>c.decodes))+'</div>'
+ }).join('')
+}
+el('round').onchange=rounds
+rounds()
+</script>
+</body>
+</html>
