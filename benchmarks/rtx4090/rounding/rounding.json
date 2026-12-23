@@ -1,0 +1,64 @@
+{
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "cuda": "12.4"
+  },
+  "versions": {
+    "torch": "2.5.1+cu124",
+    "triton": "3.1.0",
+    "transformers": "4.57.6",
+    "flash-attn": "2.8.3"
+  },
+  "dtype": "bfloat16",
+  "attention": "flash",
+  "trace_sha256": "95d556590b49adcb93921e321ab661ac6a95abfa9cd7d3daeeaef637a48ec157",
+  "probe_sha256": "217efbee70ea577b502d5c09ac21f0f94eb0f59323f81c6886841ea8eb5d9d30",
+  "input_sha256": "13250829469d2776c1028ff3e2c90ece48a96bed3a56ba25863c3a0d3bc60d74",
+  "kernel_sha256": "469ecd6a84e9899279f669bbb654815509bdb677d6b6522c44caa1d9a419de29",
+  "norm_control": [
+    {
+      "batch": 1,
+      "elements": 2048,
+      "early_misses": 501,
+      "late_misses": 0
+    },
+    {
+      "batch": 2,
+      "elements": 4096,
+      "early_misses": 1025,
+      "late_misses": 0
+    },
+    {
+      "batch": 4,
+      "elements": 8192,
+      "early_misses": 2073,
+      "late_misses": 0
+    },
+    {
+      "batch": 16,
+      "elements": 32768,
+      "early_misses": 8286,
+      "late_misses": 0
+    }
+  ],
+  "rows": [
+    {"starts": [1, 2, 5, 8], "backend": "triton", "mode": "eager", "calls": 308, "v_exact": true, "q_diff": 308, "k_diff": 308, "max_abs": 0.3125, "pointwise_misses": 42138, "different_logits": 3606727, "forced_changes": [[2, 3], [2, 5], [2, 7]], "free_changes_vs_baseline": [[2, 3], [2, 4], [2, 5], [2, 6], [2, 7], [2, 8]], "pos3": [15.8125, 15.8125], "pos7": [22.875, 23.0]},
+    {"starts": [1, 2, 5, 8], "backend": "triton", "mode": "weighted", "calls": 308, "v_exact": true, "q_diff": 1, "k_diff": 3, "max_abs": 0.203125, "pointwise_misses": 3645, "different_logits": 1299321, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.75, 15.6875], "pos7": [23.0, 23.0]},
+    {"starts": [1, 2, 5, 8], "backend": "triton", "mode": "full", "calls": 308, "v_exact": true, "q_diff": 0, "k_diff": 1, "max_abs": 0.125, "pointwise_misses": 32, "different_logits": 147228, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.75, 15.6875], "pos7": [23.0, 23.0]},
+    {"starts": [1, 2, 5, 8], "backend": "both", "mode": "eager", "calls": 308, "v_exact": true, "q_diff": 308, "k_diff": 308, "max_abs": 0.28125, "pointwise_misses": 32369, "different_logits": 3601640, "forced_changes": [[2, 7]], "free_changes_vs_baseline": [[2, 7]], "pos3": [15.75, 15.6875], "pos7": [22.875, 23.0]},
+    {"starts": [1, 2, 5, 8], "backend": "both", "mode": "weighted", "calls": 308, "v_exact": true, "q_diff": 5, "k_diff": 0, "max_abs": 0.21875, "pointwise_misses": 14467, "different_logits": 1741155, "forced_changes": [[2, 7]], "free_changes_vs_baseline": [[2, 7]], "pos3": [15.8125, 15.75], "pos7": [22.875, 23.0]},
+    {"starts": [1, 2, 5, 8], "backend": "both", "mode": "full", "calls": 308, "v_exact": true, "q_diff": 1, "k_diff": 1, "max_abs": 0.11041259765625, "pointwise_misses": 23, "different_logits": 391780, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.875, 15.8125], "pos7": [23.0, 23.0]},
+    {"starts": [1, 3, 3, 3], "backend": "triton", "mode": "eager", "calls": 224, "v_exact": true, "q_diff": 224, "k_diff": 224, "max_abs": 0.265625, "pointwise_misses": 28064, "different_logits": 3681013, "forced_changes": [[2, 7]], "free_changes_vs_baseline": [[2, 7]], "pos3": [15.8125, 15.6875], "pos7": [23.0, 23.125]},
+    {"starts": [1, 3, 3, 3], "backend": "triton", "mode": "weighted", "calls": 224, "v_exact": true, "q_diff": 2, "k_diff": 1, "max_abs": 0.1484375, "pointwise_misses": 128, "different_logits": 243632, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.8125, 15.75], "pos7": [23.0, 23.0]},
+    {"starts": [1, 3, 3, 3], "backend": "triton", "mode": "full", "calls": 224, "v_exact": true, "q_diff": 0, "k_diff": 0, "max_abs": 0.0, "pointwise_misses": 0, "different_logits": 0, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.8125, 15.75], "pos7": [23.0, 23.0]},
+    {"starts": [1, 3, 3, 3], "backend": "both", "mode": "eager", "calls": 224, "v_exact": true, "q_diff": 224, "k_diff": 224, "max_abs": 0.25, "pointwise_misses": 33380, "different_logits": 3734427, "forced_changes": [[2, 7]], "free_changes_vs_baseline": [[2, 7]], "pos3": [15.75, 15.6875], "pos7": [22.875, 23.0]},
+    {"starts": [1, 3, 3, 3], "backend": "both", "mode": "weighted", "calls": 224, "v_exact": true, "q_diff": 3, "k_diff": 3, "max_abs": 0.2373046875, "pointwise_misses": 14754, "different_logits": 2371490, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.8125, 15.6875], "pos7": [23.0, 23.0]},
+    {"starts": [1, 3, 3, 3], "backend": "both", "mode": "full", "calls": 224, "v_exact": true, "q_diff": 0, "k_diff": 0, "max_abs": 0.0, "pointwise_misses": 0, "different_logits": 0, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.8125, 15.6875], "pos7": [23.0, 23.0]},
+    {"starts": [1, 2, 2, 2], "backend": "triton", "mode": "eager", "calls": 196, "v_exact": true, "q_diff": 196, "k_diff": 196, "max_abs": 0.26953125, "pointwise_misses": 30582, "different_logits": 3550411, "forced_changes": [[2, 7]], "free_changes_vs_baseline": [[2, 7]], "pos3": [15.8125, 15.6875], "pos7": [23.0, 23.125]},
+    {"starts": [1, 2, 2, 2], "backend": "triton", "mode": "weighted", "calls": 196, "v_exact": true, "q_diff": 3, "k_diff": 0, "max_abs": 0.1484375, "pointwise_misses": 106, "different_logits": 485432, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.8125, 15.75], "pos7": [23.0, 23.0]},
+    {"starts": [1, 2, 2, 2], "backend": "triton", "mode": "full", "calls": 196, "v_exact": true, "q_diff": 0, "k_diff": 0, "max_abs": 0.0, "pointwise_misses": 0, "different_logits": 0, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.8125, 15.75], "pos7": [23.0, 23.0]},
+    {"starts": [1, 2, 2, 2], "backend": "both", "mode": "eager", "calls": 196, "v_exact": true, "q_diff": 196, "k_diff": 196, "max_abs": 0.421875, "pointwise_misses": 28632, "different_logits": 3598454, "forced_changes": [[2, 7]], "free_changes_vs_baseline": [[2, 7]], "pos3": [15.75, 15.6875], "pos7": [22.875, 23.0]},
+    {"starts": [1, 2, 2, 2], "backend": "both", "mode": "weighted", "calls": 196, "v_exact": true, "q_diff": 2, "k_diff": 3, "max_abs": 0.2373046875, "pointwise_misses": 9113, "different_logits": 2228009, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.8125, 15.6875], "pos7": [23.0, 23.0]},
+    {"starts": [1, 2, 2, 2], "backend": "both", "mode": "full", "calls": 196, "v_exact": true, "q_diff": 0, "k_diff": 0, "max_abs": 0.0, "pointwise_misses": 0, "different_logits": 0, "forced_changes": [], "free_changes_vs_baseline": [], "pos3": [15.8125, 15.6875], "pos7": [23.0, 23.0]}
+  ]
+}

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 BACKENDS = ("baseline", "cuda", "triton", "both")
 SPLITS = (1, 2, 4, 8)
+NORM_MODES = ("eager", "weighted", "full")
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,9 +15,15 @@ class DecodePlan:
     fallback: str | None = None
     q_per_cta: int = 1
     policy_hit: bool | None = None
+    norm_mode: str = "eager"
 
 
 def validate_options(config):
+    mode = getattr(config, "decode_norm_mode", "eager")
+    if mode not in NORM_MODES:
+        raise ValueError(f"decode_norm_mode must be one of {NORM_MODES}")
+    if mode != "eager" and config.decode_backend not in ("triton", "both"):
+        raise ValueError("Alternate RMSNorm rounding requires fused preprocessing")
     if config.decode_backend not in BACKENDS:
         raise ValueError(f"decode_backend must be one of {BACKENDS}")
     if type(config.decode_q_per_cta) is not int or config.decode_q_per_cta not in (1, 2):
@@ -45,7 +52,7 @@ def load_policy(config, device):
         raise ValueError("Calibration requires Qwen3-0.6B geometry (16 Q, 8 KV, D=128, page=256)")
     return SplitPolicy.load(config.split_policy_path, device=device,
                             dtype=str(model.dtype), backend=config.decode_backend,
-                            q_per_cta=config.decode_q_per_cta)
+                            q_per_cta=config.decode_q_per_cta, norm_mode=config.decode_norm_mode)
 
 
 def select_decode(config, lengths, policy=None):
@@ -70,4 +77,5 @@ def select_decode(config, lengths, policy=None):
         return DecodePlan(fallback="head_group")
     chosen = policy.lookup(lengths) if policy is not None else None
     return DecodePlan(backend, chosen or config.decode_splits, q_per_cta=heads,
+                      norm_mode=getattr(config, "decode_norm_mode", "eager"),
                       policy_hit=None if policy is None else chosen is not None)

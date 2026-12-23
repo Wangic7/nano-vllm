@@ -1,3 +1,5 @@
+from functools import partial
+
 import torch
 from torch import nn
 import torch.distributed as dist
@@ -80,6 +82,8 @@ class Qwen3Attention(nn.Module):
         if not context.is_prefill and context.decode.backend in ("triton", "both"):
             from nanovllm.kernels.fused_qkv import fused_qkv
 
+            if context.decode.norm_mode != "eager":
+                fused_qkv = partial(fused_qkv, norm_mode=context.decode.norm_mode)
             q = fused_qkv(
                 qkv, positions, self.q_norm.weight, self.k_norm.weight,
                 self.rotary_emb.cos_sin_cache, self.attn.k_cache, self.attn.v_cache,

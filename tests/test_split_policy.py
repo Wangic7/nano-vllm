@@ -82,6 +82,25 @@ class PolicyTests(unittest.TestCase):
                 SplitPolicy.load(path, **meta)
             self.assertEqual(SplitPolicy.load(path, q_per_cta=2, **meta).select([128] * 4), 2)
 
+    def test_norm_modes_are_calibrated_separately(self):
+        legacy, full = tiny([100, 99, 99]), tiny([100, 95, 80])
+        full["settings"]["norm_mode"] = "full"
+        with self.assertRaises(ValueError):
+            calibrate([legacy, full])
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "rounding.json"
+            meta = dict(device="GPU A", dtype="torch.bfloat16", backend="both")
+            path.write_text(json.dumps(calibrate([full])))
+            self.assertEqual(SplitPolicy.load(path, norm_mode="full", **meta).select([128] * 4), 4)
+            with self.assertRaisesRegex(ValueError, "norm_mode"):
+                SplitPolicy.load(path, **meta)
+            old_table = calibrate([legacy])
+            del old_table["norm_mode"]
+            path.write_text(json.dumps(old_table))
+            self.assertEqual(SplitPolicy.load(path, **meta).select([128] * 4), 1)
+            with self.assertRaisesRegex(ValueError, "norm_mode"):
+                SplitPolicy.load(path, norm_mode="full", **meta)
+
     def test_invalid_benchmark(self):
         for value in (-1, 1, float("nan")):
             with self.assertRaises(ValueError):

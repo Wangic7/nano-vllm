@@ -13,6 +13,7 @@ def _fused_qkv_kernel(
     eps, num_positions, num_slots,
     row_stride, pos_stride, rope_stride, slot_stride,
     CHANNEL_STRIDE: tl.constexpr, H_Q: tl.constexpr, H_KV: tl.constexpr,
+    LATE_ROUND: tl.constexpr, FULL_REDUCTION: tl.constexpr,
 ):
     # One warp per (token, Q or K head). Only the K program owns its paired V.
     pid = tl.program_id(0)
@@ -47,10 +48,16 @@ def _fused_qkv_kernel(
     lo = tl.load(src + i * CHANNEL_STRIDE)
     hi = tl.load(src + (i + 64) * CHANNEL_STRIDE)
     x, y = lo.to(tl.float32), hi.to(tl.float32)
-    norm = tl.rsqrt(tl.sum(x * x + y * y, axis=0) / 128.0 + eps)
-    # Match RMSNorm.rms_forward rounding before weight multiplication and RoPE.
-    x = (x * norm).to(lo.dtype).to(tl.float32)
-    y = (y * norm).to(hi.dtype).to(tl.float32)
+    if FULL_REDUCTION:
+        row = tl.load(src + tl.arange(0, 128) * CHANNEL_STRIDE).to(tl.float32)
+        norm = tl.rsqrt(tl.sum(row * row, axis=0) / 128.0 + eps)
+    else:
+        norm = tl.rsqrt(tl.sum(x * x + y * y, axis=0) / 128.0 + eps)
+    x, y = x * norm, y * norm
+    # Eager RMSNorm rounds before the weight. Inductor can elide that cast.
+    if not LATE_ROUND:
+        x = x.to(lo.dtype).to(tl.float32)
+        y = y.to(hi.dtype).to(tl.float32)
     x = (x * tl.load(weight + i).to(tl.float32)).to(lo.dtype).to(tl.float32)
     y = (y * tl.load(weight + 64 + i).to(tl.float32)).to(hi.dtype).to(tl.float32)
     rope = CosSin + pos * rope_stride
@@ -61,13 +68,17 @@ def _fused_qkv_kernel(
 
 
 def fused_qkv(qkv, positions, q_weight, k_weight, cos_sin_cache,
-              k_cache, v_cache, slot_mapping, eps):
+              k_cache, v_cache, slot_mapping, eps, *, norm_mode="eager"):
     """Normalize/rotate projected Q and K, write K/V once, return contiguous Q.
 
     The projection may be strided. Cache shape is [pages, 256, Hkv, 128].
     Caller supplies valid positions and distinct writable slot IDs for live
     tokens. A slot of -1 suppresses both cache stores without suppressing Q.
+    The optional weighted mode postpones rounding until after the RMS weight.
+    The full mode also uses one 128-element reduction instead of two halves.
     """
+    if norm_mode not in ("eager", "weighted", "full"):
+        raise ValueError("norm_mode must be eager, weighted or full")
     device, dtype = qkv.device, qkv.dtype
     inputs = (positions, q_weight, k_weight, cos_sin_cache, k_cache, v_cache, slot_mapping)
     if not qkv.is_cuda or any(t.device != device for t in inputs):
@@ -108,6 +119,6 @@ def fused_qkv(qkv, positions, q_weight, k_weight, cos_sin_cache,
                 qkv, positions, q_weight, k_weight, cos_sin_cache, k_cache, v_cache, slot_mapping, q,
                 float(eps), cos_sin_cache.shape[0], k_cache.shape[0] * 256,
                 qkv.stride(0), positions.stride(0), cos_sin_cache.stride(0), slot_mapping.stride(0),
-                qkv.stride(1), q_heads, kv_heads, num_warps=1,
+                qkv.stride(1), q_heads, kv_heads, norm_mode != "eager", norm_mode == "full", num_warps=1,
             )
     return q

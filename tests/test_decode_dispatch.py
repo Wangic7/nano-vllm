@@ -56,6 +56,19 @@ class DispatchTests(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 validate_options(config(**options))
 
+    def test_norm_mode_follows_only_the_fused_plan(self):
+        for mode in ("weighted", "full"):
+            for backend in ("triton", "both"):
+                cfg = config(decode_backend=backend, decode_norm_mode=mode, decode_min_context=256)
+                validate_options(cfg)
+                self.assertEqual(select_decode(cfg, [256]).norm_mode, mode)
+                self.assertEqual(select_decode(cfg, [255]), DecodePlan(fallback="context"))
+            for backend in ("baseline", "cuda"):
+                with self.assertRaisesRegex(ValueError, "fused"):
+                    validate_options(config(decode_backend=backend, decode_norm_mode=mode))
+        with self.assertRaisesRegex(ValueError, "decode_norm_mode"):
+            validate_options(config(decode_norm_mode="bogus"))
+
     def test_layout_and_eligibility(self):
         cfg = config(decode_max_batch=2, decode_min_context=512)
         self.assertEqual(select_decode(cfg, [512, 1024]).backend, "both")

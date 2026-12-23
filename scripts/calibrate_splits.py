@@ -12,6 +12,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from nanovllm.kernels.split_policy import BACKENDS, FORMAT, SPLITS
+from nanovllm.kernels.dispatch import NORM_MODES
 
 
 DTYPES = {"fp16": "torch.float16", "bf16": "torch.bfloat16"}
@@ -62,7 +63,10 @@ def _grid(report, backend, q_per_cta):
     if set(values) != set(product(batches, lengths, splits)):
         raise ValueError("Results do not cover the declared calibration grid")
     # The chosen backend runs custom attention in both cases.
-    metadata = dict(q_per_cta=q_per_cta, device=device, dtype=dtype, backend=backend,
+    norm_mode = settings.get("norm_mode", "eager") if backend == "both" else "eager"
+    if norm_mode not in NORM_MODES:
+        raise ValueError("Unknown norm_mode")
+    metadata = dict(q_per_cta=q_per_cta, device=device, dtype=dtype, backend=backend, norm_mode=norm_mode,
                     versions={k: report[k] for k in ("cuda", "torch", "triton")})
     return metadata, values
 

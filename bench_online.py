@@ -13,7 +13,7 @@ import random
 from time import perf_counter, sleep
 
 from nanovllm import SamplingParams
-from nanovllm.kernels.dispatch import BACKENDS, SPLITS
+from nanovllm.kernels.dispatch import BACKENDS, NORM_MODES, SPLITS
 
 
 POLICIES = {"A": "prefill_first", "B": "decode_first", "C": "mixed"}
@@ -82,6 +82,7 @@ def replay(engine, trace, clock=perf_counter, pause=sleep, synchronize=None, dec
                 decode_events.append({
                     "batch": result.decode_tokens, "ms": (now - step_start) * 1000,
                     "q_per_cta": plan.q_per_cta, "policy_hit": plan.policy_hit,
+                    "norm_mode": plan.norm_mode,
                     "backend": plan.backend, "splits": plan.splits, "fallback": plan.fallback,
                 })
         for seq_id, token in result.tokens.items():
@@ -153,6 +154,7 @@ def main():
                         help="Pure decode only. Independent of --mode (the scheduler).")
     parser.add_argument("--splits", type=int, choices=SPLITS, default=1)
     parser.add_argument("--q-per-cta", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--norm-mode", choices=NORM_MODES, default="eager")
     parser.add_argument("--split-policy", help="Optional offline calibration JSON. --splits is the fallback.")
     parser.add_argument("--decode-max-batch", type=int, default=0)
     parser.add_argument("--decode-min-context", type=int, default=0)
@@ -194,6 +196,7 @@ def main():
     engine = LLM(
         args.model, enforce_eager=True, greedy=True, tensor_parallel_size=1, max_model_len=4096,
         decode_backend=args.backend, decode_splits=args.splits, decode_q_per_cta=args.q_per_cta,
+        decode_norm_mode=args.norm_mode,
         split_policy_path=args.split_policy,
         decode_max_batch=args.decode_max_batch, decode_min_context=args.decode_min_context,
         inference_dtype=args.dtype, attention_impl=args.attention_impl,

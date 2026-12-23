@@ -15,7 +15,7 @@ from statistics import median
 
 import torch
 
-from nanovllm.kernels.dispatch import BACKENDS, SPLITS
+from nanovllm.kernels.dispatch import BACKENDS, NORM_MODES, SPLITS
 from nanovllm.kernels.reference import reference_decode, reference_qkv
 from nanovllm.layers.attention import store_kvcache
 from nanovllm.layers.layernorm import RMSNorm
@@ -116,7 +116,7 @@ def plan_flashinfer(case):
     return lambda q: wrapper.run(q.contiguous(), (case.k_cache, case.v_cache))
 
 
-def build_functions(case, impl):
+def build_functions(case, impl, norm_mode="eager"):
     from nanovllm.kernels.fused_qkv import fused_qkv
     from nanovllm.kernels.paged_decode import paged_decode
 
@@ -135,7 +135,7 @@ def build_functions(case, impl):
         return q
 
     def fused():
-        return fused_qkv(*fused_args)
+        return fused_qkv(*fused_args, norm_mode=norm_mode)
 
     def attention(q):
         if impl == "sdpa":
@@ -188,7 +188,7 @@ def timed(fn, iters):
 
 def run_case(case, args, rng):
     expected = case.reference()
-    choose = build_functions(case, args.attention_impl)
+    choose = build_functions(case, args.attention_impl, args.norm_mode)
     shape = {"batch": len(case.qkv), "context_min": int(case.lengths.min()),
              "context_max": int(case.lengths.max()), "dtype": str(case.qkv.dtype)}
     methods = {}
@@ -229,6 +229,8 @@ def main():
     parser.add_argument("--splits", type=int, nargs="+", choices=SPLITS, default=[1])
     parser.add_argument("--q-per-cta", type=int, nargs="+", choices=(1, 2), default=[1],
                         help="Query heads per CUDA block. Use 1 2 for an interleaved comparison.")
+    parser.add_argument("--norm-mode", choices=NORM_MODES, default="eager",
+                        help="RMSNorm rounding for fused preprocessing only")
     parser.add_argument("--modes", nargs="+", choices=(*BACKENDS, "flashinfer"), default=list(BACKENDS))
     parser.add_argument("--dtype", choices=("fp16", "bf16"), default="bf16")
     parser.add_argument("--attention-impl", choices=("flash", "sdpa"), default="flash")
@@ -239,6 +241,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--snapshot", type=Path, help="Instead of synthetic inputs, replay one saved layer")
     args = parser.parse_args()
+    if args.norm_mode != "eager" and not {"triton", "both", "flashinfer"}.intersection(args.modes):
+        parser.error("Alternate RMSNorm rounding requires a fused path")
     if 2 in args.q_per_cta and not {"cuda", "both"}.intersection(args.modes):
         parser.error("Two query heads per block require CUDA attention")
     if min(args.iters, args.warmup, args.rounds, *args.batches, *args.lengths) < 1:

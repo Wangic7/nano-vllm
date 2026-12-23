@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+from nanovllm.kernels.dispatch import NORM_MODES
+
 
 FORMAT = "qwen3-16q-8kv-d128-page256-v1"
 BACKENDS = ("cuda", "both")
@@ -16,7 +18,8 @@ class SplitPolicy:
     choices: dict[tuple[int, int], int]
 
     @classmethod
-    def load(cls, path, *, device: str, dtype: str, backend: str, q_per_cta: int = 1):
+    def load(cls, path, *, device: str, dtype: str, backend: str, q_per_cta: int = 1,
+             norm_mode: str = "eager"):
         """Validate the table once during engine setup. Do not read a GPU in select."""
         table = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(table, dict) or table.get("format") != FORMAT:
@@ -31,6 +34,8 @@ class SplitPolicy:
         heads = table.get("q_per_cta", 1)
         if type(heads) is not int or heads not in (1, 2) or heads != q_per_cta:
             raise ValueError("Split policy q_per_cta mismatch")
+        if norm_mode not in NORM_MODES or table.get("norm_mode", "eager") != norm_mode:
+            raise ValueError("Split policy norm_mode mismatch")
         rows = table.get("choices")
         if not isinstance(rows, list) or not rows:
             raise ValueError("Split policy requires a non-empty choices list")
