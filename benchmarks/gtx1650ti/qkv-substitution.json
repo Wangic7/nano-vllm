@@ -1,0 +1,204 @@
+{
+  "hardware": {
+    "gpu": "NVIDIA GeForce GTX 1650 Ti",
+    "cuda": "12.4"
+  },
+  "versions": {
+    "torch": "2.5.1",
+    "triton": "3.1.0",
+    "transformers": "4.57.6"
+  },
+  "dtype": "float16",
+  "attention": "sdpa",
+  "trace_sha256": "95d556590b49adcb93921e321ab661ac6a95abfa9cd7d3daeeaef637a48ec157",
+  "probe_sha256": "824fc305c5b705a50cbb5abd641f2719f4e7f59872f1358892f9e2df3bfa6788",
+  "forced_history": "baseline for each schedule",
+  "request": 2,
+  "position_3_columns": ["winner", "2661", "2038"],
+  "position_7_columns": ["winner", "387", "6644"],
+  "scope": "Only outputs under the baseline history on SM75. All three schedules came from the BF16 quick run. No timings.",
+  "control": "triton vs baseline, both vs cuda. Projection statistics from restore_both on control activations.",
+  "variant_columns": ["source", "exact_logits_vs_control", "requests_with_argmax_changes", "pos3", "pos7"],
+  "cases": [
+    {
+      "starts": [1, 2, 5, 8],
+      "mode": "triton",
+      "same_input": {
+        "calls": 308,
+        "v_exact": true,
+        "q": {
+          "different_calls": 308,
+          "first": {
+            "step": 3,
+            "layer_index": 0
+          },
+          "max_abs": 0.03125
+        },
+        "k": {
+          "different_calls": 308,
+          "first": {
+            "step": 3,
+            "layer_index": 0
+          },
+          "max_abs": 0.25
+        }
+      },
+      "variants": [
+        ["restore_both", true, 0, [2661, 15.71875, 15.65625], [6644, 23.0, 23.046875]],
+        ["fused_q", false, 0, [2661, 15.7109375, 15.65625], [6644, 23.0, 23.03125]],
+        ["fused_k", false, 0, [2661, 15.7109375, 15.6484375], [6644, 23.0, 23.03125]],
+        ["fused_qk", false, 0, [2661, 15.71875, 15.6484375], [6644, 23.0, 23.03125]]
+      ]
+    },
+    {
+      "starts": [1, 2, 5, 8],
+      "mode": "both",
+      "same_input": {
+        "calls": 308,
+        "v_exact": true,
+        "q": {
+          "different_calls": 308,
+          "first": {
+            "step": 3,
+            "layer_index": 0
+          },
+          "max_abs": 0.015625
+        },
+        "k": {
+          "different_calls": 308,
+          "first": {
+            "step": 3,
+            "layer_index": 0
+          },
+          "max_abs": 0.25
+        }
+      },
+      "variants": [
+        ["restore_both", true, 0, [2661, 15.7265625, 15.6640625], [6644, 23.0, 23.046875]],
+        ["fused_q", false, 0, [2661, 15.7109375, 15.65625], [6644, 22.984375, 23.03125]],
+        ["fused_k", false, 0, [2661, 15.703125, 15.6484375], [6644, 23.0, 23.03125]],
+        ["fused_qk", false, 0, [2661, 15.7265625, 15.6640625], [6644, 23.0, 23.03125]]
+      ]
+    },
+    {
+      "starts": [1, 3, 3, 3],
+      "mode": "triton",
+      "same_input": {
+        "calls": 224,
+        "v_exact": true,
+        "q": {
+          "different_calls": 224,
+          "first": {
+            "step": 2,
+            "layer_index": 0
+          },
+          "max_abs": 0.015625
+        },
+        "k": {
+          "different_calls": 224,
+          "first": {
+            "step": 2,
+            "layer_index": 0
+          },
+          "max_abs": 0.25
+        }
+      },
+      "variants": [
+        ["restore_both", true, 0, [2661, 15.7109375, 15.65625], [6644, 23.0, 23.03125]],
+        ["fused_q", false, 0, [2661, 15.7109375, 15.65625], [6644, 23.0, 23.03125]],
+        ["fused_k", false, 0, [2661, 15.71875, 15.65625], [6644, 23.0, 23.03125]],
+        ["fused_qk", false, 0, [2661, 15.71875, 15.65625], [6644, 22.984375, 23.03125]]
+      ]
+    },
+    {
+      "starts": [1, 3, 3, 3],
+      "mode": "both",
+      "same_input": {
+        "calls": 224,
+        "v_exact": true,
+        "q": {
+          "different_calls": 224,
+          "first": {
+            "step": 2,
+            "layer_index": 0
+          },
+          "max_abs": 0.015625
+        },
+        "k": {
+          "different_calls": 224,
+          "first": {
+            "step": 2,
+            "layer_index": 0
+          },
+          "max_abs": 0.25
+        }
+      },
+      "variants": [
+        ["restore_both", true, 0, [2661, 15.71875, 15.65625], [6644, 23.0, 23.03125]],
+        ["fused_q", false, 0, [2661, 15.71875, 15.65625], [6644, 23.0, 23.046875]],
+        ["fused_k", false, 0, [2661, 15.7109375, 15.65625], [6644, 23.015625, 23.046875]],
+        ["fused_qk", false, 0, [2661, 15.71875, 15.640625], [6644, 23.015625, 23.046875]]
+      ]
+    },
+    {
+      "starts": [1, 2, 2, 2],
+      "mode": "triton",
+      "same_input": {
+        "calls": 196,
+        "v_exact": true,
+        "q": {
+          "different_calls": 196,
+          "first": {
+            "step": 3,
+            "layer_index": 0
+          },
+          "max_abs": 0.015625
+        },
+        "k": {
+          "different_calls": 196,
+          "first": {
+            "step": 3,
+            "layer_index": 0
+          },
+          "max_abs": 0.25
+        }
+      },
+      "variants": [
+        ["restore_both", true, 0, [2661, 15.7109375, 15.65625], [6644, 23.0, 23.03125]],
+        ["fused_q", false, 0, [2661, 15.7109375, 15.65625], [6644, 23.0, 23.03125]],
+        ["fused_k", false, 0, [2661, 15.71875, 15.65625], [6644, 23.0, 23.03125]],
+        ["fused_qk", false, 0, [2661, 15.71875, 15.65625], [6644, 22.984375, 23.03125]]
+      ]
+    },
+    {
+      "starts": [1, 2, 2, 2],
+      "mode": "both",
+      "same_input": {
+        "calls": 196,
+        "v_exact": true,
+        "q": {
+          "different_calls": 196,
+          "first": {
+            "step": 3,
+            "layer_index": 0
+          },
+          "max_abs": 0.015625
+        },
+        "k": {
+          "different_calls": 196,
+          "first": {
+            "step": 3,
+            "layer_index": 0
+          },
+          "max_abs": 0.25
+        }
+      },
+      "variants": [
+        ["restore_both", true, 0, [2661, 15.71875, 15.65625], [6644, 23.0, 23.03125]],
+        ["fused_q", false, 0, [2661, 15.71875, 15.65625], [6644, 23.0, 23.046875]],
+        ["fused_k", false, 0, [2661, 15.7109375, 15.65625], [6644, 23.015625, 23.046875]],
+        ["fused_qk", false, 0, [2661, 15.71875, 15.640625], [6644, 23.015625, 23.046875]]
+      ]
+    }
+  ]
+}
