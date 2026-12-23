@@ -1,10 +1,11 @@
 import json
+from importlib.util import find_spec
 from pathlib import Path
 import tempfile
 import unittest
 from zipfile import ZipFile
 
-from probe_quick import PATHS, QUICK, differences, inspect, reconstruct, trace_and_hash
+from probe_quick import PATHS, QUICK, candidate_rows, compare_logits, differences, inspect, reconstruct, trace_and_hash
 
 
 def fixture(mode="baseline"):
@@ -29,6 +30,27 @@ def fixture(mode="baseline"):
 
 
 class QuickProbeTests(unittest.TestCase):
+    @unittest.skipUnless(find_spec("torch"), "Requires PyTorch on CPU")
+    def test_tie_and_earlier_prefix_divergence(self):
+        import torch
+
+        # Small BF16 rows, including an exact tie and an earlier changed prefix.
+        base = torch.tensor([[[1., 3.], [23., 23.]]], dtype=torch.bfloat16)
+        fused = torch.tensor([[[1., 3.], [22.875, 23.]]], dtype=torch.bfloat16)
+        earlier = torch.tensor([[[3., 1.], [1., 3.]]], dtype=torch.bfloat16)
+        starts = {m: (1, 2, 2, 2) for m in PATHS}
+        d, = compare_logits(base, fused, starts["baseline"], starts["both"])
+        self.assertEqual(d["position"], 2)
+        self.assertEqual(d["left"]["token"], 0)
+        self.assertEqual(d["left"]["top1_margin"], 0)
+        self.assertEqual(d["right"]["top1_margin"], 0.125)
+        observed = {m: [[1, int(m in ("both", "both-pair", "triton"))]] for m in PATHS}
+        scores = dict(baseline=base, both=fused, triton=earlier)
+        row, = candidate_rows(scores, observed, starts)
+        self.assertFalse(row["paths"]["triton"]["prefix_matches"])
+        self.assertTrue(row["paths"]["both"]["prefix_matches"])
+        self.assertEqual(row["paths"]["both"]["scores"], [22.875, 23.])
+
     def test_reconstruct_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "quick.zip"

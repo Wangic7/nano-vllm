@@ -50,7 +50,16 @@ class ReportTests(unittest.TestCase):
         other["both"]["metrics"]["output_tokens_per_s"] = 120
         table = online_table([group, other])
         self.assertIn("| 1/2 |", table)
+        self.assertIn("| both | 2 | 1 | 2 | 8 | 11 |", table)
+        self.assertIn("| 110.00 | 输出有差异 |", table)
+        self.assertNotIn("+10.0%", table)
+        other["both"]["requests"][0]["token_ids"][1] = 8
+        table = online_table([group, other])
+        self.assertNotIn("首次出现不同输出", table)
         self.assertIn("+10.0%", table)
+        other["cuda"]["requests"][0]["arrival_s"] = 0.5
+        with self.assertRaisesRegex(ValueError, "order"):
+            online_table([group, other])
         del group["triton"]
         with self.assertRaises(ValueError):
             online_table([group])

@@ -111,23 +111,40 @@ def online_table(rounds, modes=MODES):
                   "| 路径 | 纯解码 p50 ms | 纯解码 p95 ms | ITL p95 ms | 短请求 TTFT p95 ms | 输出 tok/s | 吞吐变化 | 纯解码命中 | 全步命中 | 贪心序列相同 |",
                   "|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
     base = median(g["baseline"]["metrics"]["output_tokens_per_s"] for g in rounds)
+    differences = []
     for mode in modes:
         def metric(key):
             return median(g[mode]["metrics"][key] for g in rounds)
 
         ttft = median(g[mode]["metrics"]["p95_ttft_ms"]["short"] for g in rounds)
         throughput = metric("output_tokens_per_s")
-        pairs = [(a, b) for g in rounds for a, b in zip(g["baseline"]["requests"],
-                                                         g[mode]["requests"], strict=True)]
-        same = sum(a["token_ids"] == b["token_ids"] for a, b in pairs)
+        same = count = 0
+        for run, group in enumerate(rounds, 1):
+            pairs = zip(group["baseline"]["requests"], group[mode]["requests"], strict=True)
+            for request, (a, b) in enumerate(pairs, 1):
+                if any(a.get(k) != b.get(k) for k in ("arrival_s", "kind", "prompt_tokens")):
+                    raise ValueError("Request order or input metadata differ")
+                count += 1
+                if a["token_ids"] == b["token_ids"]:
+                    same += 1
+                    continue
+                for pos, (x, y) in enumerate(zip(a["token_ids"], b["token_ids"], strict=True), 1):
+                    if x != y:
+                        differences.append(f"| {mode} | {run} | {request} | {pos} | {x} | {y} |")
+                        break
+        change = f"{throughput / base - 1:+.1%}" if same == count else "输出有差异"
         lines.append(f"| {mode} | {metric('p50_decode_step_ms'):.3f} | "
                      f"{metric('p95_decode_step_ms'):.3f} | {metric('p95_itl_ms'):.3f} | "
-                     f"{ttft:.2f} | {throughput:.2f} | {throughput / base - 1:+.1%} | "
+                     f"{ttft:.2f} | {throughput:.2f} | {change} | "
                      f"{metric('custom_share_of_decode'):.1%} | {metric('custom_share_of_all'):.1%} | "
-                     f"{same}/{len(pairs)} |")
+                     f"{same}/{count} |")
     lines += ["", "命中率指实际使用自定义算子的步数占比。基线为 0%。",
               "最后一列比较相同轮次、相同请求与基线的全部生成 token。开环回放的组批时机可能不同。"
               "如有偏差，先检查定步到达的集成测试和首次分歧位置，不应据此宣称输出等价。"]
+    if differences:
+        lines += ["", "下列请求首次出现不同输出，编号从 1 开始。保留原始吞吐，省略这些路径的吞吐变化百分比。",
+                  "", "| 路径 | 轮次 | 请求 | 输出位置 | 基线 token | 当前 token |",
+                  "|---|---:|---:|---:|---:|---:|", *differences]
     return "\n".join(lines)
 
 

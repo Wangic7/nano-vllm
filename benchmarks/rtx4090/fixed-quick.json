@@ -1,0 +1,72 @@
+{
+  "scope": "Diagnostic replay only. One-based request and output indices. First differences per request only. Scores are BF16 values converted to Python floats.",
+  "index_base": 1,
+  "source_sha256": "ee465bbfc1d12f64f84581b4ea499926607fc0e36b1c0b62c467ab9c142f1fde",
+  "probe_sha256": "685b0749dc85cec752d8772ae61b1a48646214a12531e66bd2423ec2ceb2d880",
+  "trace_sha256": "95d556590b49adcb93921e321ab661ac6a95abfa9cd7d3daeeaef637a48ec157",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "cuda": "12.4"
+  },
+  "versions": {
+    "torch": "2.5.1+cu124",
+    "triton": "3.1.0",
+    "transformers": "4.57.6",
+    "flash-attn": "2.8.3"
+  },
+  "request": 2,
+  "position": 7,
+  "candidates": [387, 6644],
+  "plans": [
+    {
+      "starts": [1, 2, 5, 8],
+      "reproduced": {
+        "baseline": true
+      },
+      "pair_logits_exact": true,
+      "columns": ["mode", "request", "position", "step", "phase", "base_id", "mode_id", "base_scores", "mode_scores"],
+      "first_changes_vs_fixed_baseline": [
+        ["triton", 2, 3, 4, "decode", 2661, 2038, [15.75, 15.6875], [15.8125, 15.8125]],
+        ["both", 2, 7, 8, "mixed", 387, 6644, [23.0, 23.0], [22.875, 23.0]],
+        ["both-pair", 2, 7, 8, "mixed", 387, 6644, [23.0, 23.0], [22.875, 23.0]]
+      ],
+      "identical_to_fixed_baseline": ["cuda"],
+      "changes_vs_first_plan": [],
+      "position_7_prefix_mismatch": ["triton"]
+    },
+    {
+      "starts": [1, 3, 3, 3],
+      "reproduced": {
+        "cuda": true
+      },
+      "pair_logits_exact": true,
+      "columns": ["mode", "request", "position", "step", "phase", "base_id", "mode_id", "base_scores", "mode_scores"],
+      "first_changes_vs_fixed_baseline": [
+        ["triton", 2, 7, 9, "decode", 387, 6644, [23.0, 23.0], [23.0, 23.125]],
+        ["both", 2, 7, 9, "decode", 387, 6644, [23.0, 23.0], [22.875, 23.0]],
+        ["both-pair", 2, 7, 9, "decode", 387, 6644, [23.0, 23.0], [22.875, 23.0]]
+      ],
+      "identical_to_fixed_baseline": ["cuda"],
+      "changes_vs_first_plan": ["triton"],
+      "position_7_prefix_mismatch": []
+    },
+    {
+      "starts": [1, 2, 2, 2],
+      "reproduced": {
+        "triton": true,
+        "both": true,
+        "both-pair": true
+      },
+      "pair_logits_exact": true,
+      "columns": ["mode", "request", "position", "step", "phase", "base_id", "mode_id", "base_scores", "mode_scores"],
+      "first_changes_vs_fixed_baseline": [
+        ["triton", 2, 7, 8, "decode", 387, 6644, [23.0, 23.0], [23.0, 23.125]],
+        ["both", 2, 7, 8, "decode", 387, 6644, [23.0, 23.0], [22.875, 23.0]],
+        ["both-pair", 2, 7, 8, "decode", 387, 6644, [23.0, 23.0], [22.875, 23.0]]
+      ],
+      "identical_to_fixed_baseline": ["cuda"],
+      "changes_vs_first_plan": ["triton"],
+      "position_7_prefix_mismatch": []
+    }
+  ]
+}
